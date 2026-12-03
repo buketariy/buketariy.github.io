@@ -192,6 +192,7 @@ $('channelClose').onclick=closeChannel;
 $('channelModal').onclick=function(e){if(e.target===$('channelModal'))closeChannel();};
 $('sendTelegram').onclick=function(){
 if(!pendingOrder)return;
+saveLocalOrder(pendingOrder.formData,pendingOrder.id);
 var url="https://t.me/"+TG+"?text="+encodeURIComponent(pendingOrder.message);
 window.open(url,'_blank','noopener');
 $('dtt').textContent='Заявка подготовлена';
@@ -203,6 +204,7 @@ pendingOrder=null;
 };
 $('sendMax').onclick=async function(){
 if(!pendingOrder)return;
+saveLocalOrder(pendingOrder.formData,pendingOrder.id);
 var message=pendingOrder.message;
 try{
 if(navigator.share){await navigator.share({title:'Заявка в Букетарий',text:message});}
