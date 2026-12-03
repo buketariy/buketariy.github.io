@@ -56,6 +56,7 @@ label.ck{display:flex;gap:10px;align-items:flex-start;font-size:14px}label.ck in
 .empty{text-align:center;padding:40px 10px;color:var(--muted)}.empty div{font-size:48px}
 #lb{overflow:auto;font-size:14px;line-height:1.55}#lb h3{font:400 18px Georgia,serif;margin:16px 0 4px}#lb p{margin:0 0 8px}
 .fill{background:#fff3b0;color:#4a3b00;padding:0 4px;border-radius:4px}
+.channel-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}.channel-actions button{width:100%}.channel-hint{font-size:13px;color:var(--muted);margin:8px 0 0}.btn:disabled{opacity:.55;cursor:not-allowed}
 footer{margin-top:48px;padding:28px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
 footer .w{display:grid;grid-template-columns:1fr 1fr;gap:24px}.fc{display:grid;gap:8px;align-content:start}.fc b{font:400 18px Georgia,serif;color:var(--text)}.fc a{color:var(--text);text-decoration:none}
 </style>
@@ -100,6 +101,7 @@ footer .w{display:grid;grid-template-columns:1fr 1fr;gap:24px}.fc{display:grid;g
 </main>
 <footer><div class="w"><div class="fc"><b>Информация</b><a href="#about">О нас</a><a href="#contacts">Контакты</a><a href="#info">Доставка</a><a href="#info">Оплата</a><a href="#care">Как хранить цветы</a><a href="#" data-lg="privacy">Политика конфиденциальности</a><a href="#" data-lg="consent">Согласие на обработку данных</a><a href="#" data-lg="legal">Юридическая информация</a></div><div class="fc"><b>Связь с нами</b><a href="tel:+79301486201">+7 (930) 148-62-01</a><a id="ftg" href="#" target="_blank" rel="noopener">Telegram</a><a id="fmx" href="#" target="_blank" rel="noopener" hidden>MAX</a></div></div></footer>
 <div class="ov" id="drawer" hidden><div class="pn"><div class="dh"><b>Корзина</b><button class="x" id="dx" type="button" aria-label="Закрыть">✕</button></div><div class="ciw" id="ci"></div><div class="dft" id="dft"><div class="row"><span>Товары</span><span id="st"></span></div><div class="row"><span>Доставка</span><span>рассчитаем при подтверждении</span></div><div class="row tot"><span>Итого от</span><b id="ct"></b></div><button class="btn full" id="co" type="button">Оформить заказ</button></div></div></div>
+<div class="ov c" id="channelModal" hidden><div class="pn" role="dialog" aria-modal="true" aria-labelledby="channelTitle"><div class="dh"><b id="channelTitle" style="font-size:20px">Куда отправить заявку?</b><button class="x" id="channelClose" type="button" aria-label="Закрыть">✕</button></div><p class="note">Выберите мессенджер. Сообщение будет подготовлено — в выбранном приложении нужно будет подтвердить отправку.</p><div class="channel-actions"><button class="btn" id="sendTelegram" type="button">Продолжить в Telegram</button><button class="btn o" id="sendMax" type="button">Поделиться через MAX</button></div><p class="channel-hint" id="channelHint">Если MAX не появится в меню «Поделиться», сначала установите MAX и войдите в аккаунт.</p></div></div>
 <div class="ov c" id="lg" hidden><div class="pn"><div class="dh"><b id="lt" style="font-size:20px"></b><button class="x" id="lx" type="button" aria-label="Закрыть">✕</button></div><div id="lb"></div></div></div>
 <script>
 var TG="buketarii_tomsk"; // ник в Telegram без @, создайте и впишите свой
@@ -175,20 +177,55 @@ cab();
 // ---- отправка
 function msgLinks(){var t="https://t.me/"+TG;$('ftg').href=t;if(MAXLINK&&/^https:\/\//.test(MAXLINK)){$('fmx').href=MAXLINK;$('fmx').hidden=false}}
 msgLinks();
-F.addEventListener('submit',function(e){
-e.preventDefault();if(!$('cs').checked){$('cs').focus();return}
-var d=new FormData(F),id='Б-'+Date.now().toString(36).toUpperCase().slice(-5);
-var t="Заявка "+id+"\nИмя: "+d.get('n')+"\nТелефон: "+d.get('p')+"\nЗаказ:\n"+d.get('b')+"\nАдрес: "+d.get('a')+"\nДата: "+ru(d.get('d'))+"\nВремя: "+d.get('t')+"\nКомментарий: "+d.get('c')+"\nСогласие на обработку персональных данных: дано";
-var x=ld();x.o.push({id:id,b:String(d.get('b')).split('\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Отправлена'});
+var pendingOrder=null;
+function buildOrderMessage(d,id){
+return "Заявка "+id+"\\nИмя: "+d.get('n')+"\\nТелефон: "+d.get('p')+"\\nЗаказ:\\n"+d.get('b')+"\\nАдрес: "+d.get('a')+"\\nДата: "+ru(d.get('d'))+"\\nВремя: "+d.get('t')+"\\nКомментарий: "+(d.get('c')||"—")+"\\nСогласие на обработку персональных данных: дано";
+}
+function saveLocalOrder(d,id){
+var x=ld();
+x.o.push({id:id,b:String(d.get('b')).split('\\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Подготовлена к отправке'});
 if($('rm').checked)x.p={n:d.get('n'),p:d.get('p'),a:d.get('a')};else x.p={};
 sv(x);cab();
-var tg="https://t.me/"+TG+"?text="+encodeURIComponent(t);
-$('dtt').textContent='Заявка '+id+' оформлена';
-$('dn').textContent='Чтобы заявка дошла до нас, отправьте готовое сообщение в мессенджере.'+(MAXLINK?' Для MAX текст заявки скопируется, останется вставить его в чат.':'');
-var b=$('db');b.innerHTML='';var a=el('a','btn','Отправить в Telegram');a.href=tg;a.target='_blank';a.rel='noopener';b.appendChild(a);
-if(MAXLINK&&/^https:\/\//.test(MAXLINK)){var m=el('a','btn o','Отправить в MAX');m.href=MAXLINK;m.target='_blank';m.rel='noopener';m.onclick=function(){try{navigator.clipboard.writeText(t)}catch(e){}};b.appendChild(m)}
-$('done').hidden=false;CART=[];sc();rc();F.reset();$('done').scrollIntoView({behavior:'smooth',block:'center'});
-window.open(tg,'_blank')});
+}
+function closeChannel(){ $('channelModal').hidden=true; }
+$('channelClose').onclick=closeChannel;
+$('channelModal').onclick=function(e){if(e.target===$('channelModal'))closeChannel();};
+$('sendTelegram').onclick=function(){
+if(!pendingOrder)return;
+var url="https://t.me/"+TG+"?text="+encodeURIComponent(pendingOrder.message);
+window.open(url,'_blank','noopener');
+$('dtt').textContent='Заявка подготовлена';
+$('dn').textContent='Telegram откроется с текстом заявки. Проверьте сообщение и нажмите «Отправить» — только после этого мы его получим.';
+$('done').hidden=false;
+closeChannel();
+CART=[];sc();rc();F.reset();$('done').scrollIntoView({behavior:'smooth',block:'center'});
+pendingOrder=null;
+};
+$('sendMax').onclick=async function(){
+if(!pendingOrder)return;
+var message=pendingOrder.message;
+try{
+if(navigator.share){await navigator.share({title:'Заявка в Букетарий',text:message});}
+else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(message);alert('Текст заявки скопирован. Откройте MAX, выберите чат и вставьте сообщение.');}
+else{alert('На этом устройстве нет системного меню «Поделиться». Скопируйте текст заявки вручную:\\n\\n'+message);return;}
+$('dtt').textContent='Заявка подготовлена';
+$('dn').textContent='Выберите MAX в системном меню «Поделиться», затем выберите чат и подтвердите отправку. Само открытие меню ещё не означает, что заявка отправлена.';
+$('done').hidden=false;
+closeChannel();
+CART=[];sc();rc();F.reset();$('done').scrollIntoView({behavior:'smooth',block:'center'});
+pendingOrder=null;
+}catch(err){
+if(err&&err.name==='AbortError')return;
+alert('Не удалось открыть меню «Поделиться». Попробуйте Telegram или скопируйте текст заявки вручную.');
+}
+};
+F.addEventListener('submit',function(e){
+e.preventDefault();
+if(!$('cs').checked){$('cs').focus();return;}
+var d=new FormData(F),id='Б-'+Date.now().toString(36).toUpperCase().slice(-5);
+pendingOrder={id:id,message:buildOrderMessage(d,id),formData:d};
+$('channelModal').hidden=false;
+});
 // ---- юридические документы
 var LEG={
 privacy:{t:'Политика в отношении обработки персональных данных',p:[
