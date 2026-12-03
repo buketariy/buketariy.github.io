@@ -179,11 +179,11 @@ function msgLinks(){var t="https://t.me/"+TG;$('ftg').href=t;if(MAXLINK&&/^https
 msgLinks();
 var pendingOrder=null;
 function buildOrderMessage(d,id){
-return "Заявка "+id+"\\nИмя: "+d.get('n')+"\\nТелефон: "+d.get('p')+"\\nЗаказ:\\n"+d.get('b')+"\\nАдрес: "+d.get('a')+"\\nДата: "+ru(d.get('d'))+"\\nВремя: "+d.get('t')+"\\nКомментарий: "+(d.get('c')||"—")+"\\nСогласие на обработку персональных данных: дано";
+return "Заявка "+id+"\nИмя: "+d.get('n')+"\nТелефон: "+d.get('p')+"\nЗаказ:\n"+d.get('b')+"\nАдрес: "+d.get('a')+"\nДата: "+ru(d.get('d'))+"\nВремя: "+d.get('t')+"\nКомментарий: "+(d.get('c')||"—")+"\nСогласие на обработку персональных данных: дано";
 }
 function saveLocalOrder(d,id){
 var x=ld();
-x.o.push({id:id,b:String(d.get('b')).split('\\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Подготовлена к отправке'});
+x.o.push({id:id,b:String(d.get('b')).split('\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Подготовлена к отправке'});
 if($('rm').checked)x.p={n:d.get('n'),p:d.get('p'),a:d.get('a')};else x.p={};
 sv(x);cab();
 }
@@ -209,7 +209,7 @@ var message=pendingOrder.message;
 try{
 if(navigator.share){await navigator.share({title:'Заявка в Букетарий',text:message});}
 else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(message);alert('Текст заявки скопирован. Откройте MAX, выберите чат и вставьте сообщение.');}
-else{alert('На этом устройстве нет системного меню «Поделиться». Скопируйте текст заявки вручную:\\n\\n'+message);return;}
+else{alert('На этом устройстве нет системного меню «Поделиться». Скопируйте текст заявки вручную:\n\n'+message);return;}
 $('dtt').textContent='Заявка подготовлена';
 $('dn').textContent='Выберите MAX в системном меню «Поделиться», затем выберите чат и подтвердите отправку. Само открытие меню ещё не означает, что заявка отправлена.';
 $('done').hidden=false;
