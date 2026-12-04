@@ -93,8 +93,6 @@ footer .w{display:grid;grid-template-columns:1fr 1fr;gap:24px}.fc{display:grid;g
 <small class="note">После отправки откроется чат в мессенджере с готовым текстом заявки. Нажмите «Отправить», и мы получим заказ.</small>
 </form>
 <div class="box" id="done" hidden><b style="font:400 22px Georgia,serif" id="dtt"></b><p class="note" id="dn" style="margin:6px 0 12px"></p><div class="btns" id="db"></div></div>
-<h2 id="cab">Мои заявки</h2>
-<div class="box" id="cabbox"></div>
 <h2 id="contacts">Контакты</h2>
 <div class="box"><p style="margin:0">Телефон: <a href="tel:+79301486201" style="color:inherit">+7 (930) 148-62-01</a><br>Доставка по Томску</p></div>
 <p class="seo" id="about" style="margin-top:28px">Букетарий — сервис доставки цветов в Томске. В каталоге собраны букеты из роз, гортензий и хризантем. Если не нашли подходящий вариант, оставьте заявку, и мы соберём букет под ваш повод.</p>
@@ -155,7 +153,7 @@ $('cartb').onclick=function(){rc();$('drawer').hidden=false};
 $('dx').onclick=function(){$('drawer').hidden=true};
 $('drawer').onclick=function(e){if(e.target==$('drawer'))$('drawer').hidden=true};
 function summary(){return CART.map(function(i){return i.n+', '+i.s+' × '+i.q+' — '+fm(i.p*i.q)+' ₽'}).join('\n')+'\nИтого от '+fm(tot())+' ₽'}
-$('co').onclick=function(){$('b').value=summary();$('drawer').hidden=true;location.hash='order'};
+$('co').onclick=function(){ $('b').value=summary(); $('drawer').hidden=true; history.replaceState(null,'','#order'); setTimeout(function(){ $('order').scrollIntoView({behavior:'smooth',block:'start'}); },100); };
 // ---- повод
 var chips=$('chips');
 ["День рождения","Признание в любви","8 Марта","14 Февраля","1 Сентября","День учителя","День матери","Свадьба","Рождение ребёнка"].forEach(function(t){var b=el('button','chip',t);b.type='button';b.onclick=function(){var c=$('cm');if(c.value.indexOf('Повод:')<0)c.value=('Повод: '+t+'. '+c.value).trim();location.hash='order'};chips.appendChild(b)});
@@ -167,7 +165,7 @@ function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
 [["Сегодня",0],["Завтра",1],["Послезавтра",2]].forEach(function(q){var b=el('button','chip',q[0]);b.type='button';b.onclick=function(){dt.value=ymd(q[1])};$('qd').appendChild(b)});
-function cab(){var d=ld(),box=$('cabbox');box.innerHTML='';
+function cab(){var d=ld(),box=$('cabbox');if(!box)return;box.innerHTML='';
 box.appendChild(el('p',null,d.p&&d.p.n?'Здравствуйте, '+d.p.n+'! Здесь хранятся ваши заявки с этого устройства.':'После заявки здесь появится ваша история. Данные хранятся только на вашем устройстве.')).style.margin='0 0 10px';
 d.o.slice().reverse().forEach(function(o){var r=el('div');r.style.cssText='border-top:1px solid var(--line);padding:10px 0';r.appendChild(el('b',null,'Заявка '+o.id+' · '+o.s));var l=el('div',null,o.b+' · '+ru(o.d)+', '+o.t);l.style.cssText='color:var(--muted);font-size:14px';r.appendChild(l);box.appendChild(r)});
 if(d.o.length)box.appendChild(el('p','note','Статус заявки подтвердим вам в мессенджере или по телефону.'));
