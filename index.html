@@ -249,7 +249,7 @@ function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
 var phoneInput=$('phone');
 function phoneDigits(value){
-var digits=String(value||'').replace(/\\D/g,'');
+var digits=String(value||'').replace(/\D/g,'');
 if(digits.length>=11&&(digits[0]==='7'||digits[0]==='8'))digits=digits.slice(1);
 return digits.slice(0,10);
 }
