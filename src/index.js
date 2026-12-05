@@ -1,7 +1,13 @@
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff" } });
 const text = (value, max = 500) => typeof value === "string" ? value.trim().slice(0,max) : "";
 async function notifyTelegramOrder(env, order) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+    console.error("Telegram notification skipped: missing configuration", {
+      tokenConfigured: Boolean(env.TELEGRAM_BOT_TOKEN),
+      chatIdConfigured: Boolean(env.TELEGRAM_CHAT_ID)
+    });
+    return false;
+  }
   const itemLines = order.items.length
     ? order.items.map((item) => `• ${item.productName} × ${item.quantity} — ${item.lineTotal.toLocaleString("ru-RU")} ₽`).join("\n")
     : order.orderDescription;
@@ -31,8 +37,22 @@ async function notifyTelegramOrder(env, order) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: lines.join("\n"), disable_web_page_preview: true })
     });
-    return response.ok;
-  } catch {
+    let result = null;
+    try { result = await response.json(); } catch {}
+    if (!response.ok || !result?.ok) {
+      console.error("Telegram API rejected order notification", {
+        httpStatus: response.status,
+        errorCode: result?.error_code ?? null,
+        description: result?.description ?? "No Telegram error description"
+      });
+      return false;
+    }
+    console.log("Telegram order notification sent successfully");
+    return true;
+  } catch (error) {
+    console.error("Telegram notification request failed", {
+      message: String(error?.message || error).slice(0, 300)
+    });
     return false;
   }
 }
