@@ -302,12 +302,51 @@ if(err&&err.name==='AbortError')return;
 alert('Не удалось открыть меню «Поделиться». Попробуйте Telegram или скопируйте текст заявки вручную.');
 }
 };
-F.addEventListener('submit',function(e){
+F.addEventListener('submit',async function(e){
 e.preventDefault();
 if(!$('cs').checked){$('cs').focus();return;}
-var d=new FormData(F),id='Б-'+Date.now().toString(36).toUpperCase().slice(-5);
+var submitButton=F.querySelector('button[type="submit"]');
+if(submitButton.disabled)return;
+var d=new FormData(F);
+var orderDescription=String(d.get('b')||'').trim();
+var items=CART.map(function(it){return {
+productName:it.n+' ('+it.s+')',
+quantity:it.q,
+unitPrice:it.p,
+lineTotal:it.p*it.q
+}});
+var totalAmount=tot();
+submitButton.disabled=true;
+submitButton.textContent='Сохраняем заявку…';
+try{
+var response=await fetch('/api/orders',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({
+customerName:d.get('n'),
+customerPhone:d.get('p'),
+orderDescription:orderDescription,
+deliveryType:'delivery',
+deliveryAddress:d.get('a'),
+deliveryDate:d.get('d'),
+deliveryTime:d.get('t'),
+customerComment:d.get('c')||'',
+channel:'telegram',
+totalAmount:totalAmount,
+items:items
+})
+});
+var result=await response.json();
+if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось сохранить заявку');
+var id=result.publicId;
 pendingOrder={id:id,message:buildOrderMessage(d,id),formData:d};
 $('channelModal').hidden=false;
+}catch(err){
+alert('Не удалось сохранить заявку на сервере. Пожалуйста, попробуйте ещё раз. '+(err.message||''));
+}finally{
+submitButton.disabled=false;
+submitButton.textContent='Отправить заявку';
+}
 });
 // ---- юридические документы
 var LEG={
