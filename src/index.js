@@ -83,6 +83,27 @@ async function adminRoute(request,env,url){
  if(url.pathname==="/api/admin/logout"&&request.method==="POST")return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"}});
  const session=await validAdminSession(request,env);if(!session)return json({ok:false,error:"Требуется вход администратора"},401);
  const role=session.role,today=tomskDate();
+ if(url.pathname==="/api/admin/telegram-test"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Только главный администратор может проверять Telegram"},403);
+  if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)return json({ok:false,error:"Не найдены TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID в окружении Worker"},503);
+  try{
+   const response=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendMessage",{
+    method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:"✅ ТЕСТ СВЯЗИ «БУКЕТАРИЙ»\nБот успешно отправляет сообщения в эту группу."})
+   });
+   let result=null;try{result=await response.json();}catch{}
+   if(!response.ok||!result?.ok){
+    console.error("Telegram manual test failed",{httpStatus:response.status,errorCode:result?.error_code??null,description:result?.description??"No Telegram error description"});
+    return json({ok:false,telegramHttpStatus:response.status,errorCode:result?.error_code??null,error:result?.description??"Telegram API rejected the message"},502);
+   }
+   console.log("Telegram manual test sent successfully");
+   return json({ok:true,message:"Тестовое сообщение отправлено в Telegram"});
+  }catch(error){
+   console.error("Telegram manual test request failed",{message:String(error?.message||error).slice(0,300)});
+   return json({ok:false,error:"Не удалось связаться с Telegram API"},502);
+  }
+ }
  if(url.pathname==="/api/admin/me"&&request.method==="GET")return json({ok:true,role,canDelete:role==="owner",employeeName:session.name,onDuty:session.onDuty});
  if(url.pathname==="/api/admin/employees"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
