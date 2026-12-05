@@ -160,6 +160,14 @@ main > h2:not(#catalog){margin-top:clamp(52px,6vw,72px)}
 @media(max-width:520px){
  #f .two{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Исправление переполнения поля даты доставки */
+#f .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px}
+#f .two>label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;width:100%}
+#f .two>label>*{box-sizing:border-box;min-width:0;max-width:100%}
+#f input[type="date"]{box-sizing:border-box!important;display:block;width:100%!important;min-width:0!important;max-width:100%!important;margin:0;padding:10px 6px}
+#f select[name="t"]{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important}
+@media(max-width:520px){#f .two{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
