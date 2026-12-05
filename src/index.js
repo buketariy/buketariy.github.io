@@ -42,6 +42,16 @@ async function adminRoute(request,env,url){
   catch(error){const message=String(error?.message||"");if(/UNIQUE constraint failed:\s*employees\.username/i.test(message))return json({ok:false,error:"Такой логин уже занят. Попробуй другой логин."},409);return json({ok:false,error:"Ошибка базы данных при создании сотрудника: "+(message||"неизвестная ошибка").slice(0,180)},500);}
  }
  const employeeMatch=url.pathname.match(/^\/api\/admin\/employees\/(\d+)$/);
+ if(employeeMatch&&request.method==="DELETE"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  const id=Number(employeeMatch[1]);const employee=await env.DB.prepare("SELECT id,name FROM employees WHERE id=?").bind(id).first();if(!employee)return json({ok:false,error:"Сотрудник не найден"},404);
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) SELECT id,'assigned',? FROM orders WHERE assigned_employee_id=?").bind("Ответственный снят: сотрудник удалён ("+employee.name+")",id),
+   env.DB.prepare("UPDATE orders SET assigned_employee_id=NULL,assigned_to='',updated_at=datetime('now') WHERE assigned_employee_id=?").bind(id),
+   env.DB.prepare("DELETE FROM employees WHERE id=?").bind(id)
+  ]);
+  return json({ok:true,deleted:true});
+ }
  if(employeeMatch&&request.method==="PATCH"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
