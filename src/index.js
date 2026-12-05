@@ -1,219 +1,101 @@
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff"
-    }
-  });
-
-const text = (value, max = 500) =>
-  typeof value === "string" ? value.trim().slice(0, max) : "";
-
-function validInteger(value, min = 0, max = 100000000) {
-  return Number.isSafeInteger(value) && value >= min && value <= max;
-}
-
-const SESSION_TTL_SECONDS = 8 * 60 * 60;
-
-function base64url(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function fromBase64url(value) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
-  return Uint8Array.from(binary, char => char.charCodeAt(0));
-}
-
-async function signSession(payload, secret) {
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
-  return base64url(new Uint8Array(signature));
-}
-
-async function validAdminSession(request, env) {
-  if (!env.ADMIN_SESSION_SECRET) return null;
-  const cookie = request.headers.get("Cookie") || "";
-  const match = cookie.match(/(?:^|; )buketariy_admin=([^;]+)/);
-  if (!match) return null;
-  const parts = match[1].split(".");
-  if (parts.length !== 2) return null;
-  try {
-    const payload = new TextDecoder().decode(fromBase64url(parts[0]));
-    const [role, expiryText] = payload.split(":");
-    const expiry = Number(expiryText);
-    if (!["owner", "staff"].includes(role) || !Number.isSafeInteger(expiry) || expiry < Math.floor(Date.now() / 1000)) return null;
-    const expected = await signSession(payload, env.ADMIN_SESSION_SECRET);
-    return expected === parts[1] ? role : null;
-  } catch {
-    return null;
-  }
-}
-
-function sameOrigin(request, url) {
-  const origin = request.headers.get("Origin");
-  return !origin || origin === url.origin;
-}
-
-async function adminRoute(request, env, url) {
-  if (!env.DB) return json({ ok: false, error: "Database binding is not configured" }, 503);
-
-  if (url.pathname === "/api/admin/login" && request.method === "POST") {
-    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
-    if (!env.ADMIN_PASSWORD || !env.ADMIN_STAFF_PASSWORD || !env.ADMIN_SESSION_SECRET) {
-      const diagnostics = {
-        ADMIN_PASSWORD: Boolean(env.ADMIN_PASSWORD),
-        ADMIN_STAFF_PASSWORD: Boolean(env.ADMIN_STAFF_PASSWORD),
-        ADMIN_SESSION_SECRET: Boolean(env.ADMIN_SESSION_SECRET)
-      };
-      return json({
-        ok: false,
-        error: "Admin secrets are not configured (ADMIN_PASSWORD=" + diagnostics.ADMIN_PASSWORD +
-          ", ADMIN_STAFF_PASSWORD=" + diagnostics.ADMIN_STAFF_PASSWORD +
-          ", ADMIN_SESSION_SECRET=" + diagnostics.ADMIN_SESSION_SECRET + ")"
-      }, 503);
-    }
-    let body;
-    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
-    const supplied = text(body.password, 300);
-    const matches = expected => {
-      const suppliedBytes = new TextEncoder().encode(supplied);
-      const expectedBytes = new TextEncoder().encode(expected);
-      let mismatch = suppliedBytes.length ^ expectedBytes.length;
-      const length = Math.max(suppliedBytes.length, expectedBytes.length);
-      for (let i = 0; i < length; i++) mismatch |= (suppliedBytes[i] || 0) ^ (expectedBytes[i] || 0);
-      return mismatch === 0;
-    };
-    const role = matches(env.ADMIN_PASSWORD) ? "owner" :
-      matches(env.ADMIN_STAFF_PASSWORD) ? "staff" : null;
-    if (!role) return json({ ok: false, error: "Неверный пароль" }, 401);
-    const payload = role + ":" + String(Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS);
-    const signature = await signSession(payload, env.ADMIN_SESSION_SECRET);
-    const token = base64url(new TextEncoder().encode(payload)) + "." + signature;
-    return new Response(JSON.stringify({ ok: true }), {
-      headers: {
-        "content-type": "application/json; charset=utf-8",
-        "cache-control": "no-store",
-        "set-cookie": "buketariy_admin=" + token + "; Path=/; Max-Age=" + SESSION_TTL_SECONDS + "; HttpOnly; Secure; SameSite=Strict"
-      }
-    });
-  }
-
-  if (url.pathname === "/api/admin/logout" && request.method === "POST") {
-    return new Response(JSON.stringify({ ok: true }), {
-      headers: {
-        "content-type": "application/json; charset=utf-8",
-        "cache-control": "no-store",
-        "set-cookie": "buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
-      }
-    });
-  }
-
-  const role = await validAdminSession(request, env);
-  if (!role) return json({ ok: false, error: "Требуется вход администратора" }, 401);
-
-  if (url.pathname === "/api/admin/me" && request.method === "GET") {
-    return json({ ok: true, role, canDelete: role === "owner" });
-  }
-
-  if (url.pathname === "/api/admin/orders" && request.method === "GET") {
-    const status = text(url.searchParams.get("status"), 30);
-    const query = text(url.searchParams.get("q"), 100);
-    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 50));
-    const clauses = [];
-    const params = [];
-    if (status && status !== "all") { clauses.push("status = ?"); params.push(status); }
-    if (query) {
-      clauses.push("(public_id LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ? OR recipient_phone LIKE ?)");
-      const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
-      params.push(pattern, pattern, pattern, pattern);
-    }
-    const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
-    const rows = await env.DB.prepare(
-      "SELECT * FROM orders" + where + " ORDER BY id DESC LIMIT ?"
-    ).bind(...params, limit).all();
-    return json({ ok: true, orders: rows.results || [] });
-  }
-
-  const detailMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
-  if (detailMatch && request.method === "GET") {
-    const order = await env.DB.prepare("SELECT * FROM orders WHERE public_id = ?").bind(detailMatch[1]).first();
-    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
-    const items = await env.DB.prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id").bind(order.id).all();
-    const events = await env.DB.prepare("SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC").bind(order.id).all();
-    return json({ ok: true, order, items: items.results || [], events: events.results || [] });
-  }
-
-  const contactMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/contacts$/);
-  if (contactMatch && request.method === "POST") {
-    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
-    let body;
-    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
-    const contactType = text(body.contactType, 30);
-    const note = text(body.note, 2000);
-    const allowedTypes = ["call", "message", "meeting", "other"];
-    if (!allowedTypes.includes(contactType) || !note) {
-      return json({ ok: false, error: "Укажите тип контакта и результат общения" }, 400);
-    }
-    const order = await env.DB.prepare("SELECT id FROM orders WHERE public_id = ?").bind(contactMatch[1]).first();
-    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
-    const typeLabels = { call: "Звонок", message: "Сообщение", meeting: "Встреча", other: "Другое" };
-    const actorLabel = role === "owner" ? "Главный администратор" : "Сотрудник";
-    await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'contact', ?)")
-      .bind(order.id, actorLabel + " · " + typeLabels[contactType] + ": " + note).run();
-    return json({ ok: true, saved: true });
-  }
-
-  const deleteMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
-  if (deleteMatch && request.method === "DELETE") {
-    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
-    if (role !== "owner") return json({ ok: false, error: "Недостаточно прав для удаления" }, 403);
-    const order = await env.DB.prepare("SELECT id FROM orders WHERE public_id = ?").bind(deleteMatch[1]).first();
-    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM order_items WHERE order_id = ?").bind(order.id),
-      env.DB.prepare("DELETE FROM order_events WHERE order_id = ?").bind(order.id),
-      env.DB.prepare("DELETE FROM orders WHERE id = ?").bind(order.id)
-    ]);
-    return json({ ok: true, deleted: true });
-  }
-
-  const assignMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/assign$/);
-  if (assignMatch && request.method === "PATCH") {
-    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
-    let body;
-    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
-    const assignedTo = text(body.assignedTo, 100);
-    const order = await env.DB.prepare("SELECT id FROM orders WHERE public_id = ?").bind(assignMatch[1]).first();
-    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
-    await env.DB.prepare("UPDATE orders SET assigned_to = ?, updated_at = datetime('now') WHERE id = ?").bind(assignedTo, order.id).run();
-    await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'assigned', ?)").bind(order.id, assignedTo ? "Ответственный назначен: " + assignedTo : "Ответственный снят").run();
-    return json({ ok: true, assignedTo });
-  }
-
-  const statusMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/status$/);
-  if (statusMatch && request.method === "PATCH") {
-    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
-    let body;
-    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
-    const allowed = ["new", "accepted", "in_progress", "completed", "cancelled"];
-    if (!allowed.includes(body.status)) return json({ ok: false, error: "Недопустимый статус" }, 400);
-    const order = await env.DB.prepare("SELECT id, status FROM orders WHERE public_id = ?").bind(statusMatch[1]).first();
-    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
-    await env.DB.prepare("UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?")
-      .bind(body.status, order.id).run();
-    await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'status_changed', ?)")
-      .bind(order.id, "Статус изменён: " + order.status + " → " + body.status).run();
-    return json({ ok: true, updated: true });
-  }
-
-  return json({ ok: false, error: "Not found" }, 404);
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff" } });
+const text = (value, max = 500) => typeof value === "string" ? value.trim().slice(0,max) : "";
+function validInteger(value,min=0,max=100000000){return Number.isSafeInteger(value)&&value>=min&&value<=max;}
+const SESSION_TTL_SECONDS=8*60*60;
+function base64url(bytes){let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
+function fromBase64url(value){const normalized=value.replace(/-/g,"+").replace(/_/g,"/");const binary=atob(normalized+"=".repeat((4-normalized.length%4)%4));return Uint8Array.from(binary,char=>char.charCodeAt(0));}
+async function signSession(payload,secret){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const sig=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(payload));return base64url(new Uint8Array(sig));}
+async function hashPassword(password,saltBytes){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:saltBytes,iterations:210000,hash:"SHA-256"},key,256);return new Uint8Array(bits);}
+async function makePasswordHash(password){const salt=crypto.getRandomValues(new Uint8Array(16));const hash=await hashPassword(password,salt);return base64url(salt)+"."+base64url(hash);}
+async function verifyPassword(password,stored){try{const parts=stored.split(".");if(parts.length!==2)return false;const hash=await hashPassword(password,fromBase64url(parts[0]));return base64url(hash)===parts[1];}catch{return false;}}
+function tomskDate(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tomsk",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const p={};for(const x of parts)p[x.type]=x.value;return p.year+"-"+p.month+"-"+p.day;}
+async function validAdminSession(request,env){if(!env.ADMIN_SESSION_SECRET)return null;const cookie=request.headers.get("Cookie")||"";const match=cookie.match(/(?:^|; )buketariy_admin=([^;]+)/);if(!match)return null;const parts=match[1].split(".");if(parts.length!==2)return null;try{const payload=new TextDecoder().decode(fromBase64url(parts[0]));const p=payload.split(":");const role=p[0],employeeId=p[1],expiry=Number(p[2]);if(!["owner","employee"].includes(role)||!Number.isSafeInteger(expiry)||expiry<Math.floor(Date.now()/1000))return null;const expected=await signSession(payload,env.ADMIN_SESSION_SECRET);if(expected!==parts[1])return null;if(role==="owner")return {role:"owner",employeeId:null,name:"Главный администратор",onDuty:false};if(!/^\d+$/.test(employeeId))return null;const employee=await env.DB.prepare("SELECT id,name,is_active,duty_date FROM employees WHERE id=?").bind(Number(employeeId)).first();if(!employee||!employee.is_active)return null;return {role:"staff",employeeId:Number(employee.id),name:employee.name,onDuty:employee.duty_date===tomskDate()};}catch{return null;}}
+function sameOrigin(request,url){const origin=request.headers.get("Origin");return !origin||origin===url.origin;}
+async function canAccessOrder(env,session,order){if(session.role==="owner")return true;if(session.onDuty)return true;return Number(order.assigned_employee_id)===session.employeeId;}
+async function adminRoute(request,env,url){
+ if(!env.DB)return json({ok:false,error:"Database binding is not configured"},503);
+ if(url.pathname==="/api/admin/login"&&request.method==="POST"){
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  if(!env.ADMIN_PASSWORD||!env.ADMIN_SESSION_SECRET)return json({ok:false,error:"Не настроены секреты главного администратора"},503);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const username=text(body.username,50).toLowerCase(),password=text(body.password,300);let payload="";
+  if(username){const employee=await env.DB.prepare("SELECT id,name,password_hash,is_active FROM employees WHERE username=? COLLATE NOCASE").bind(username).first();if(!employee||!employee.is_active||!(await verifyPassword(password,employee.password_hash)))return json({ok:false,error:"Неверный логин или пароль"},401);payload="employee:"+employee.id+":"+String(Math.floor(Date.now()/1000)+SESSION_TTL_SECONDS);}
+  else{const a=new TextEncoder().encode(password),b=new TextEncoder().encode(env.ADMIN_PASSWORD);let mismatch=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)mismatch|=(a[i]||0)^(b[i]||0);if(mismatch!==0)return json({ok:false,error:"Неверный пароль главного администратора"},401);payload="owner::"+String(Math.floor(Date.now()/1000)+SESSION_TTL_SECONDS);}
+  const sig=await signSession(payload,env.ADMIN_SESSION_SECRET),token=base64url(new TextEncoder().encode(payload))+"."+sig;
+  return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin="+token+"; Path=/; Max-Age="+SESSION_TTL_SECONDS+"; HttpOnly; Secure; SameSite=Strict"}});
+ }
+ if(url.pathname==="/api/admin/logout"&&request.method==="POST")return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"}});
+ const session=await validAdminSession(request,env);if(!session)return json({ok:false,error:"Требуется вход администратора"},401);
+ const role=session.role,today=tomskDate();
+ if(url.pathname==="/api/admin/me"&&request.method==="GET")return json({ok:true,role,canDelete:role==="owner",employeeName:session.name,onDuty:session.onDuty});
+ if(url.pathname==="/api/admin/employees"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  const rows=await env.DB.prepare("SELECT id,name,username,is_active,duty_date,created_at FROM employees ORDER BY is_active DESC,name COLLATE NOCASE").all();
+  return json({ok:true,employees:(rows.results||[]).map(e=>({...e,onDuty:e.duty_date===today}))});
+ }
+ if(url.pathname==="/api/admin/employees"&&request.method==="POST"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const name=text(body.name,100),username=text(body.username,50).toLowerCase(),password=text(body.password,200);
+  if(!name||!/^[a-z0-9._-]{3,50}$/.test(username)||password.length<10)return json({ok:false,error:"Имя обязательно, логин: 3–50 символов (латиница/цифры/._-), пароль — минимум 10 символов"},400);
+  try{const hash=await makePasswordHash(password);await env.DB.prepare("INSERT INTO employees (name,username,password_hash) VALUES (?,?,?)").bind(name,username,hash).run();return json({ok:true,created:true});}
+  catch{return json({ok:false,error:"Такой логин уже занят"},409);}
+ }
+ const employeeMatch=url.pathname.match(/^\/api\/admin\/employees\/(\d+)$/);
+ if(employeeMatch&&request.method==="PATCH"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const id=Number(employeeMatch[1]);const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(id).first();if(!employee)return json({ok:false,error:"Сотрудник не найден"},404);
+  if(typeof body.onDuty==="boolean"){await env.DB.prepare("UPDATE employees SET duty_date=?,updated_at=datetime('now') WHERE id=?").bind(body.onDuty?today:"",id).run();return json({ok:true,onDuty:body.onDuty});}
+  if(typeof body.active==="boolean"){await env.DB.prepare("UPDATE employees SET is_active=?,updated_at=datetime('now') WHERE id=?").bind(body.active?1:0,id).run();return json({ok:true,active:body.active});}
+  if(body.name!==undefined){const name=text(body.name,100);if(!name)return json({ok:false,error:"Имя не может быть пустым"},400);await env.DB.prepare("UPDATE employees SET name=?,updated_at=datetime('now') WHERE id=?").bind(name,id).run();return json({ok:true});}
+  if(body.password!==undefined){const password=text(body.password,200);if(password.length<10)return json({ok:false,error:"Новый пароль должен быть не короче 10 символов"},400);const hash=await makePasswordHash(password);await env.DB.prepare("UPDATE employees SET password_hash=?,updated_at=datetime('now') WHERE id=?").bind(hash,id).run();return json({ok:true});}
+  return json({ok:false,error:"Нет изменений"},400);
+ }
+ if(url.pathname==="/api/admin/orders"&&request.method==="GET"){
+  const status=text(url.searchParams.get("status"),30),query=text(url.searchParams.get("q"),100),limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit"))||50)),clauses=[],params=[];
+  if(role!=="owner"&&!session.onDuty){clauses.push("assigned_employee_id=?");params.push(session.employeeId);}
+  if(status&&status!=="all"){clauses.push("status=?");params.push(status);}
+  if(query){clauses.push("(public_id LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ? OR recipient_phone LIKE ?)");const pat="%"+query.replace(/[\\%_]/g,"\\$&")+"%";params.push(pat,pat,pat,pat);}
+  const where=clauses.length?" WHERE "+clauses.join(" AND "):"";
+  const rows=await env.DB.prepare("SELECT * FROM orders"+where+" ORDER BY id DESC LIMIT ?").bind(...params,limit).all();return json({ok:true,orders:rows.results||[]});
+ }
+ const detailMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
+ if(detailMatch&&request.method==="GET"){
+  const order=await env.DB.prepare("SELECT * FROM orders WHERE public_id=?").bind(detailMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  const items=await env.DB.prepare("SELECT * FROM order_items WHERE order_id=? ORDER BY id").bind(order.id).all(),events=await env.DB.prepare("SELECT * FROM order_events WHERE order_id=? ORDER BY id DESC").bind(order.id).all();return json({ok:true,order,items:items.results||[],events:events.results||[]});
+ }
+ const contactMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/contacts$/);
+ if(contactMatch&&request.method==="POST"){
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const type=text(body.contactType,30),note=text(body.note,2000);if(!["call","message","meeting","other"].includes(type)||!note)return json({ok:false,error:"Укажите тип контакта и результат общения"},400);
+  const order=await env.DB.prepare("SELECT id,assigned_employee_id FROM orders WHERE public_id=?").bind(contactMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  const labels={call:"Звонок",message:"Сообщение",meeting:"Встреча",other:"Другое"};await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) VALUES (?,'contact',?)").bind(order.id,session.name+" · "+labels[type]+": "+note).run();return json({ok:true,saved:true});
+ }
+ const deleteMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
+ if(deleteMatch&&request.method==="DELETE"){
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);if(role!=="owner")return json({ok:false,error:"Недостаточно прав для удаления"},403);
+  const order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(deleteMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);
+  await env.DB.batch([env.DB.prepare("DELETE FROM order_items WHERE order_id=?").bind(order.id),env.DB.prepare("DELETE FROM order_events WHERE order_id=?").bind(order.id),env.DB.prepare("DELETE FROM orders WHERE id=?").bind(order.id)]);return json({ok:true,deleted:true});
+ }
+ const assignMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/assign$/);
+ if(assignMatch&&request.method==="PATCH"){
+  if(role!=="owner")return json({ok:false,error:"Назначать сотрудников может только главный администратор"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}const employeeId=body.employeeId===null||body.employeeId===""?null:Number(body.employeeId);
+  if(employeeId!==null&&(!Number.isSafeInteger(employeeId)||employeeId<1))return json({ok:false,error:"Некорректный сотрудник"},400);
+  const order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(assignMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);
+  let name="";if(employeeId!==null){const employee=await env.DB.prepare("SELECT name,is_active FROM employees WHERE id=?").bind(employeeId).first();if(!employee||!employee.is_active)return json({ok:false,error:"Сотрудник не найден или отключён"},400);name=employee.name;}
+  await env.DB.prepare("UPDATE orders SET assigned_employee_id=?,assigned_to=?,updated_at=datetime('now') WHERE id=?").bind(employeeId,name,order.id).run();
+  await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) VALUES (?,'assigned',?)").bind(order.id,name?"Ответственный назначен: "+name:"Ответственный снят").run();return json({ok:true,assignedTo:name,employeeId});
+ }
+ const statusMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/status$/);
+ if(statusMatch&&request.method==="PATCH"){
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const allowed=["new","accepted","in_progress","completed","cancelled"];if(!allowed.includes(body.status))return json({ok:false,error:"Недопустимый статус"},400);
+  const order=await env.DB.prepare("SELECT id,status,assigned_employee_id FROM orders WHERE public_id=?").bind(statusMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  await env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(body.status,order.id).run();await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) VALUES (?,'status_changed',?)").bind(order.id,session.name+" изменил статус: "+order.status+" → "+body.status).run();return json({ok:true,updated:true});
+ }
+ return json({ok:false,error:"Not found"},404);
 }
 
 export default {
