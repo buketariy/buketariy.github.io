@@ -23,6 +23,28 @@ export default {
       return json({ ok: true, service: "buketariy-api", databaseConfigured: Boolean(env.DB) });
     }
 
+    const channelMatch = url.pathname.match(/^\\/api\\/orders\\/(BK-[A-Z0-9]+)\\/channel$/);
+    if (channelMatch && request.method === "PATCH") {
+      if (!env.DB) return json({ ok: false, error: "Database binding DB is not configured" }, 503);
+      let update;
+      try { update = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+      if (!["telegram", "max"].includes(update.channel)) {
+        return json({ ok: false, error: "Invalid channel" }, 400);
+      }
+      try {
+        const order = await env.DB.prepare("SELECT id FROM orders WHERE public_id = ?")
+          .bind(channelMatch[1]).first();
+        if (!order) return json({ ok: false, error: "Order not found" }, 404);
+        await env.DB.prepare("UPDATE orders SET channel = ?, updated_at = datetime('now') WHERE id = ?")
+          .bind(update.channel, order.id).run();
+        await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'channel_selected', ?)")
+          .bind(order.id, "Клиент выбрал канал: " + update.channel).run();
+        return json({ ok: true, updated: true });
+      } catch {
+        return json({ ok: false, error: "Could not update order channel" }, 500);
+      }
+    }
+
     if (url.pathname !== "/api/orders") {
       return env.ASSETS.fetch(request);
     }
