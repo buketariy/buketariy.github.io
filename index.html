@@ -187,7 +187,7 @@ main>h2:not(#catalog){margin-top:clamp(52px,6vw,72px)}
 <label class="ck"><input type="checkbox" id="cs" required><span>Я даю согласие на обработку моих персональных данных на условиях <a href="#" data-lg="consent">согласия</a>. Подробнее в <a href="#" data-lg="privacy">Политике конфиденциальности</a>.</span></label>
 <label class="ck"><input type="checkbox" id="rm"><span>Запомнить мои данные на этом устройстве (по желанию)</span></label>
 <button class="btn" type="submit">Отправить заявку</button>
-<small class="note">После отправки откроется чат в мессенджере с готовым текстом заявки. Нажмите «Отправить», и мы получим заказ.</small>
+<small class="note">После отправки заявка автоматически поступит в нашу систему и рабочий Telegram. Мы свяжемся с вами для подтверждения заказа.</small>
 </form>
 <div class="box" id="done" hidden><b style="font:400 22px Georgia,serif" id="dtt"></b><p class="note" id="dn" style="margin:6px 0 12px"></p><div class="btns" id="db"></div></div>
 <h2 id="contacts">Контакты</h2>
@@ -196,7 +196,7 @@ main>h2:not(#catalog){margin-top:clamp(52px,6vw,72px)}
 </main>
 <footer><div class="w"><div class="fc"><b>Информация</b><a href="#about">О нас</a><a href="#contacts">Контакты</a><a href="#info">Доставка</a><a href="#info">Оплата</a><a href="#care">Как хранить цветы</a><a href="#" data-lg="privacy">Политика конфиденциальности</a><a href="#" data-lg="consent">Согласие на обработку данных</a><a href="#" data-lg="legal">Юридическая информация</a></div><div class="fc"><b>Связь с нами</b><a href="tel:+79948872926">+7 (994) 887-29-26</a><a id="ftg" href="#" target="_blank" rel="noopener">Telegram</a><a id="fmx" href="#" target="_blank" rel="noopener" hidden>MAX</a></div></div></footer>
 <div class="ov" id="drawer" hidden><div class="pn"><div class="dh"><b>Корзина</b><button class="x" id="dx" type="button" aria-label="Закрыть">✕</button></div><div class="ciw" id="ci"></div><div class="dft" id="dft"><div class="row"><span>Товары</span><span id="st"></span></div><div class="row"><span>Доставка</span><span>рассчитаем при подтверждении</span></div><div class="row tot"><span>Итого от</span><b id="ct"></b></div><button class="btn full" id="co" type="button">Оформить заказ</button></div></div></div>
-<div class="ov c" id="channelModal" hidden><div class="pn" role="dialog" aria-modal="true" aria-labelledby="channelTitle"><div class="dh"><b id="channelTitle" style="font-size:20px">Куда отправить заявку?</b><button class="x" id="channelClose" type="button" aria-label="Закрыть">✕</button></div><p class="note">Выберите мессенджер. Сообщение будет подготовлено — в выбранном приложении нужно будет подтвердить отправку.</p><div class="channel-actions"><button class="btn" id="sendTelegram" type="button">Продолжить в Telegram</button><button class="btn o" id="sendMax" type="button">Поделиться через MAX</button></div><p class="channel-hint" id="channelHint">Если MAX не появится в меню «Поделиться», сначала установите MAX и войдите в аккаунт.</p></div></div>
+
 <div class="ov c" id="lg" hidden><div class="pn"><div class="dh"><b id="lt" style="font-size:20px"></b><button class="x" id="lx" type="button" aria-label="Закрыть">✕</button></div><div id="lb"></div></div></div>
 <script>
 var TG="buketarii_tomsk"; // ник в Telegram без @, создайте и впишите свой
@@ -312,58 +312,12 @@ cab();
 // ---- отправка
 function msgLinks(){var t="https://t.me/"+TG;$('ftg').href=t;if(MAXLINK&&/^https:\/\//.test(MAXLINK)){$('fmx').href=MAXLINK;$('fmx').hidden=false}}
 msgLinks();
-var pendingOrder=null;
-function buildOrderMessage(d,id){
-return "Заявка "+id+"\nИмя: "+d.get('n')+"\nТелефон заказчика: "+d.get('p')+"\nТелефон получателя: "+(d.get('rp')||"не указан")+"\nЗаказ:\n"+d.get('b')+"\nАдрес: "+d.get('a')+"\nДата: "+ru(d.get('d'))+"\nВремя: "+d.get('t')+"\nКомментарий: "+(d.get('c')||"—")+"\nСогласие на обработку персональных данных: дано";
-}
 function saveLocalOrder(d,id){
 var x=ld();
-x.o.push({id:id,b:String(d.get('b')).split('\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Подготовлена к отправке'});
+x.o.push({id:id,b:String(d.get('b')).split('\\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Принята'});
 if($('rm').checked)x.p={n:d.get('n'),p:d.get('p'),rp:d.get('rp')||'',a:d.get('a')};else x.p={};
 sv(x);cab();
 }
-function closeChannel(){ $('channelModal').hidden=true; }
-$('channelClose').onclick=closeChannel;
-$('channelModal').onclick=function(e){if(e.target===$('channelModal'))closeChannel();};
-$('sendTelegram').onclick=async function(){
-if(!pendingOrder)return;
-try{
-var channelResponse=await fetch('/api/orders/'+encodeURIComponent(pendingOrder.id)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:'telegram'})});
-if(!channelResponse.ok)throw new Error('Не удалось записать выбранный канал');
-}catch(err){alert('Заявка сохранена, но не удалось обновить выбранный канал. Попробуйте ещё раз.');return;}
-saveLocalOrder(pendingOrder.formData,pendingOrder.id);
-var url="https://t.me/"+TG+"?text="+encodeURIComponent(pendingOrder.message);
-window.open(url,'_blank','noopener');
-$('dtt').textContent='Заявка подготовлена';
-$('dn').textContent='Telegram откроется с текстом заявки. Проверьте сообщение и нажмите «Отправить» — только после этого мы его получим.';
-$('done').hidden=false;
-closeChannel();
-CART=[];sc();rc();F.reset();$('done').scrollIntoView({behavior:'smooth',block:'center'});
-pendingOrder=null;
-};
-$('sendMax').onclick=async function(){
-if(!pendingOrder)return;
-try{
-var channelResponse=await fetch('/api/orders/'+encodeURIComponent(pendingOrder.id)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:'max'})});
-if(!channelResponse.ok)throw new Error('Не удалось записать выбранный канал');
-}catch(err){alert('Заявка сохранена, но не удалось обновить выбранный канал. Попробуйте ещё раз.');return;}
-saveLocalOrder(pendingOrder.formData,pendingOrder.id);
-var message=pendingOrder.message;
-try{
-if(navigator.share){await navigator.share({title:'Заявка в Букетарий',text:message});}
-else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(message);alert('Текст заявки скопирован. Откройте MAX, выберите чат и вставьте сообщение.');}
-else{alert('На этом устройстве нет системного меню «Поделиться». Скопируйте текст заявки вручную:\n\n'+message);return;}
-$('dtt').textContent='Заявка подготовлена';
-$('dn').textContent='Выберите MAX в системном меню «Поделиться», затем выберите чат и подтвердите отправку. Само открытие меню ещё не означает, что заявка отправлена.';
-$('done').hidden=false;
-closeChannel();
-CART=[];sc();rc();F.reset();$('done').scrollIntoView({behavior:'smooth',block:'center'});
-pendingOrder=null;
-}catch(err){
-if(err&&err.name==='AbortError')return;
-alert('Не удалось открыть меню «Поделиться». Попробуйте Telegram или скопируйте текст заявки вручную.');
-}
-};
 F.addEventListener('submit',async function(e){
 e.preventDefault();
 if(!$('cs').checked){$('cs').focus();return;}
@@ -410,8 +364,12 @@ items:items
 var result=await response.json();
 if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось сохранить заявку');
 var id=result.publicId;
-pendingOrder={id:id,message:buildOrderMessage(d,id),formData:d};
-$('channelModal').hidden=false;
+saveLocalOrder(d,id);
+$('dtt').textContent='Заказ принят!';
+$('dn').textContent='Заявка сохранена. Мы уже получили её в рабочую систему и Telegram и свяжемся с вами для подтверждения заказа.';
+$('done').hidden=false;
+CART=[];sc();rc();F.reset();
+$('done').scrollIntoView({behavior:'smooth',block:'center'});
 }catch(err){
 alert('Не удалось сохранить заявку на сервере. Пожалуйста, попробуйте ещё раз. '+(err.message||''));
 }finally{
