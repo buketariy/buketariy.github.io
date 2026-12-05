@@ -168,6 +168,14 @@ main > h2:not(#catalog){margin-top:clamp(52px,6vw,72px)}
 #f input[type="date"]{box-sizing:border-box!important;display:block;width:100%!important;min-width:0!important;max-width:100%!important;margin:0;padding:10px 6px}
 #f select[name="t"]{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important}
 @media(max-width:520px){#f .two{grid-template-columns:minmax(0,1fr)}}
+
+/* Жёсткая фиксация ширины поля даты доставки на мобильных браузерах */
+#f .two{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;width:100%!important;min-width:0!important;gap:12px!important}
+#f .two>label{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-width:0!important;width:100%!important;max-width:100%!important}
+#f .two>label>*{flex:0 1 auto;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+#f #dt{display:block!important;flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;inline-size:100%!important;box-sizing:border-box!important;margin:0!important;padding:10px 6px!important}
+#f .two select[name="t"]{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+@media(max-width:520px){#f .two{grid-template-columns:minmax(0,1fr)!important}}
 </style>
 </head>
 <body>
