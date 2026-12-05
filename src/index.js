@@ -67,14 +67,16 @@ async function adminRoute(request, env, url) {
   if (url.pathname === "/api/admin/login" && request.method === "POST") {
     if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
     if (!env.ADMIN_PASSWORD || !env.ADMIN_STAFF_PASSWORD || !env.ADMIN_SESSION_SECRET) {
+      const diagnostics = {
+        ADMIN_PASSWORD: Boolean(env.ADMIN_PASSWORD),
+        ADMIN_STAFF_PASSWORD: Boolean(env.ADMIN_STAFF_PASSWORD),
+        ADMIN_SESSION_SECRET: Boolean(env.ADMIN_SESSION_SECRET)
+      };
       return json({
         ok: false,
-        error: "Admin secrets are not configured",
-        diagnostics: {
-          ADMIN_PASSWORD: Boolean(env.ADMIN_PASSWORD),
-          ADMIN_STAFF_PASSWORD: Boolean(env.ADMIN_STAFF_PASSWORD),
-          ADMIN_SESSION_SECRET: Boolean(env.ADMIN_SESSION_SECRET)
-        }
+        error: "Admin secrets are not configured (ADMIN_PASSWORD=" + diagnostics.ADMIN_PASSWORD +
+          ", ADMIN_STAFF_PASSWORD=" + diagnostics.ADMIN_STAFF_PASSWORD +
+          ", ADMIN_SESSION_SECRET=" + diagnostics.ADMIN_SESSION_SECRET + ")"
       }, 503);
     }
     let body;
