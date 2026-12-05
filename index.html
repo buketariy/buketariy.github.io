@@ -271,8 +271,12 @@ sv(x);cab();
 function closeChannel(){ $('channelModal').hidden=true; }
 $('channelClose').onclick=closeChannel;
 $('channelModal').onclick=function(e){if(e.target===$('channelModal'))closeChannel();};
-$('sendTelegram').onclick=function(){
+$('sendTelegram').onclick=async function(){
 if(!pendingOrder)return;
+try{
+var channelResponse=await fetch('/api/orders/'+encodeURIComponent(pendingOrder.id)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:'telegram'})});
+if(!channelResponse.ok)throw new Error('Не удалось записать выбранный канал');
+}catch(err){alert('Заявка сохранена, но не удалось обновить выбранный канал. Попробуйте ещё раз.');return;}
 saveLocalOrder(pendingOrder.formData,pendingOrder.id);
 var url="https://t.me/"+TG+"?text="+encodeURIComponent(pendingOrder.message);
 window.open(url,'_blank','noopener');
@@ -285,6 +289,10 @@ pendingOrder=null;
 };
 $('sendMax').onclick=async function(){
 if(!pendingOrder)return;
+try{
+var channelResponse=await fetch('/api/orders/'+encodeURIComponent(pendingOrder.id)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:'max'})});
+if(!channelResponse.ok)throw new Error('Не удалось записать выбранный канал');
+}catch(err){alert('Заявка сохранена, но не удалось обновить выбранный канал. Попробуйте ещё раз.');return;}
 saveLocalOrder(pendingOrder.formData,pendingOrder.id);
 var message=pendingOrder.message;
 try{
