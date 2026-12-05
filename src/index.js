@@ -1,5 +1,41 @@
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff" } });
 const text = (value, max = 500) => typeof value === "string" ? value.trim().slice(0,max) : "";
+async function notifyTelegramOrder(env, order) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
+  const itemLines = order.items.length
+    ? order.items.map((item) => `• ${item.productName} × ${item.quantity} — ${item.lineTotal.toLocaleString("ru-RU")} ₽`).join("\n")
+    : order.orderDescription;
+  const lines = [
+    "🌷 НОВЫЙ ЗАКАЗ «БУКЕТАРИЙ»",
+    "",
+    `Номер: ${order.publicId}`,
+    `Клиент: ${order.customerName}`,
+    `Телефон: ${order.customerPhone}`,
+    order.recipientPhone ? `Телефон получателя: ${order.recipientPhone}` : "",
+    "",
+    "Состав заказа:",
+    itemLines,
+    `Итого: ${order.totalAmount.toLocaleString("ru-RU")} ₽`,
+    "",
+    `Доставка: ${order.deliveryAddress}`,
+    `Дата: ${order.deliveryDate}`,
+    order.deliveryTime ? `Время: ${order.deliveryTime}` : "",
+    order.customerComment ? `Комментарий: ${order.customerComment}` : "",
+    `Канал связи: ${order.channel === "telegram" ? "Telegram" : "MAX"}`,
+    "",
+    "Заявка сохранена в админ-панели."
+  ].filter(Boolean);
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: lines.join("\n"), disable_web_page_preview: true })
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
 function validInteger(value,min=0,max=100000000){return Number.isSafeInteger(value)&&value>=min&&value<=max;}
 const SESSION_TTL_SECONDS=8*60*60;
 function base64url(bytes){let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
@@ -269,6 +305,12 @@ export default {
         INSERT INTO order_events (order_id, event_type, description)
         VALUES (?, 'created', 'Заявка сохранена через сайт')
       `).bind(orderRow.id).run();
+
+      await notifyTelegramOrder(env, {
+        publicId, customerName, customerPhone, recipientPhone, orderDescription,
+        deliveryAddress, deliveryDate, deliveryTime, customerComment, channel,
+        totalAmount, items: normalizedItems
+      });
 
       return json({ ok: true, publicId, saved: true }, 201);
     } catch (error) {
