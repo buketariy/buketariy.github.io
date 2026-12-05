@@ -38,20 +38,21 @@ async function signSession(payload, secret) {
 }
 
 async function validAdminSession(request, env) {
-  if (!env.ADMIN_SESSION_SECRET) return false;
+  if (!env.ADMIN_SESSION_SECRET) return null;
   const cookie = request.headers.get("Cookie") || "";
   const match = cookie.match(/(?:^|; )buketariy_admin=([^;]+)/);
-  if (!match) return false;
+  if (!match) return null;
   const parts = match[1].split(".");
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) return null;
   try {
     const payload = new TextDecoder().decode(fromBase64url(parts[0]));
-    const expiry = Number(payload);
-    if (!Number.isSafeInteger(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+    const [role, expiryText] = payload.split(":");
+    const expiry = Number(expiryText);
+    if (!["owner", "staff"].includes(role) || !Number.isSafeInteger(expiry) || expiry < Math.floor(Date.now() / 1000)) return null;
     const expected = await signSession(payload, env.ADMIN_SESSION_SECRET);
-    return expected === parts[1];
+    return expected === parts[1] ? role : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -65,20 +66,24 @@ async function adminRoute(request, env, url) {
 
   if (url.pathname === "/api/admin/login" && request.method === "POST") {
     if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
-    if (!env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) {
+    if (!env.ADMIN_PASSWORD || !env.ADMIN_STAFF_PASSWORD || !env.ADMIN_SESSION_SECRET) {
       return json({ ok: false, error: "Admin secrets are not configured" }, 503);
     }
     let body;
     try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
     const supplied = text(body.password, 300);
-    const expected = env.ADMIN_PASSWORD;
-    const suppliedBytes = new TextEncoder().encode(supplied);
-    const expectedBytes = new TextEncoder().encode(expected);
-    let mismatch = suppliedBytes.length ^ expectedBytes.length;
-    const length = Math.max(suppliedBytes.length, expectedBytes.length);
-    for (let i = 0; i < length; i++) mismatch |= (suppliedBytes[i] || 0) ^ (expectedBytes[i] || 0);
-    if (mismatch !== 0) return json({ ok: false, error: "Неверный пароль" }, 401);
-    const payload = String(Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS);
+    const matches = expected => {
+      const suppliedBytes = new TextEncoder().encode(supplied);
+      const expectedBytes = new TextEncoder().encode(expected);
+      let mismatch = suppliedBytes.length ^ expectedBytes.length;
+      const length = Math.max(suppliedBytes.length, expectedBytes.length);
+      for (let i = 0; i < length; i++) mismatch |= (suppliedBytes[i] || 0) ^ (expectedBytes[i] || 0);
+      return mismatch === 0;
+    };
+    const role = matches(env.ADMIN_PASSWORD) ? "owner" :
+      matches(env.ADMIN_STAFF_PASSWORD) ? "staff" : null;
+    if (!role) return json({ ok: false, error: "Неверный пароль" }, 401);
+    const payload = role + ":" + String(Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS);
     const signature = await signSession(payload, env.ADMIN_SESSION_SECRET);
     const token = base64url(new TextEncoder().encode(payload)) + "." + signature;
     return new Response(JSON.stringify({ ok: true }), {
@@ -100,8 +105,11 @@ async function adminRoute(request, env, url) {
     });
   }
 
-  if (!(await validAdminSession(request, env))) {
-    return json({ ok: false, error: "Требуется вход администратора" }, 401);
+  const role = await validAdminSession(request, env);
+  if (!role) return json({ ok: false, error: "Требуется вход администратора" }, 401);
+
+  if (url.pathname === "/api/admin/me" && request.method === "GET") {
+    return json({ ok: true, role, canDelete: role === "owner" });
   }
 
   if (url.pathname === "/api/admin/orders" && request.method === "GET") {
@@ -130,6 +138,20 @@ async function adminRoute(request, env, url) {
     const items = await env.DB.prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id").bind(order.id).all();
     const events = await env.DB.prepare("SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC").bind(order.id).all();
     return json({ ok: true, order, items: items.results || [], events: events.results || [] });
+  }
+
+  const deleteMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
+  if (deleteMatch && request.method === "DELETE") {
+    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
+    if (role !== "owner") return json({ ok: false, error: "Недостаточно прав для удаления" }, 403);
+    const order = await env.DB.prepare("SELECT id FROM orders WHERE public_id = ?").bind(deleteMatch[1]).first();
+    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM order_items WHERE order_id = ?").bind(order.id),
+      env.DB.prepare("DELETE FROM order_events WHERE order_id = ?").bind(order.id),
+      env.DB.prepare("DELETE FROM orders WHERE id = ?").bind(order.id)
+    ]);
+    return json({ ok: true, deleted: true });
   }
 
   const statusMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/status$/);
