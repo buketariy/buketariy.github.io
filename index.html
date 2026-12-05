@@ -164,7 +164,7 @@ footer .fc a{font-size:13px}
 <div class="box"><p>Подрежьте стебли под углом, уберите нижние листья, налейте чистую прохладную воду и меняйте её каждый день. Держите букет подальше от прямого солнца, батарей и сквозняков.</p></div>
 <h2 id="order">Оформление заказа</h2>
 <form id="f">
-<div class="two"><label>Ваше имя<input name="n" required autocomplete="name"></label><label>Телефон<input name="p" type="tel" required placeholder="+7" autocomplete="tel"></label></div>
+<div class="two"><label>Ваше имя<input name="n" required autocomplete="name"></label><label>Телефон<input name="p" id="phone" type="tel" inputmode="numeric" required placeholder="+7 (___) ___-__-__" autocomplete="tel" maxlength="18" aria-describedby="phoneHint"><small id="phoneHint" class="muted">Введите 10 цифр после +7</small></label></div>
 <label>Ваш заказ<textarea name="b" id="b" rows="4" required placeholder="Добавьте букет в корзину или опишите пожелания"></textarea></label>
 <label>Адрес доставки<input name="a" required autocomplete="street-address"></label>
 <div class="two"><label>Дата доставки<input type="date" name="d" id="dt" required></label><label>Время<select name="t"><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option><option>Точное время напишу в комментарии</option></select></label></div>
@@ -247,13 +247,47 @@ function sv(d){try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}}
 function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
+var phoneInput=$('phone');
+function phoneDigits(value){
+var digits=String(value||'').replace(/\\D/g,'');
+if(digits.length===11&&(digits[0]==='7'||digits[0]==='8'))digits=digits.slice(1);
+else if(digits.length>10&&digits[0]==='7')digits=digits.slice(1);
+return digits.slice(0,10);
+}
+function formatPhone(value){
+var d=phoneDigits(value);
+var out='+7';
+if(d.length)out+=' ('+d.slice(0,3);
+if(d.length>=3)out+=')';
+if(d.length>3)out+=' '+d.slice(3,6);
+if(d.length>6)out+='-'+d.slice(6,8);
+if(d.length>8)out+='-'+d.slice(8,10);
+return out;
+}
+phoneInput.value='+7';
+phoneInput.addEventListener('focus',function(){if(!phoneInput.value)phoneInput.value='+7';});
+phoneInput.addEventListener('input',function(){
+var formatted=formatPhone(phoneInput.value);
+phoneInput.value=formatted;
+phoneInput.setCustomValidity(phoneDigits(formatted).length===10?'':'Введите ровно 10 цифр номера после +7');
+});
+phoneInput.addEventListener('keydown',function(e){
+if((e.key==='Backspace'||e.key==='Delete')&&phoneInput.selectionStart<=2&&phoneInput.selectionEnd<=2)e.preventDefault();
+});
+phoneInput.addEventListener('paste',function(e){
+e.preventDefault();
+var pasted=(e.clipboardData||window.clipboardData).getData('text');
+phoneInput.value=formatPhone(pasted);
+phoneInput.dispatchEvent(new Event('input',{bubbles:true}));
+});
+
 [["Сегодня",0],["Завтра",1],["Послезавтра",2]].forEach(function(q){var b=el('button','chip',q[0]);b.type='button';b.onclick=function(){dt.value=ymd(q[1])};$('qd').appendChild(b)});
 function cab(){var d=ld(),box=$('cabbox');if(!box)return;box.innerHTML='';
 box.appendChild(el('p',null,d.p&&d.p.n?'Здравствуйте, '+d.p.n+'! Здесь хранятся ваши заявки с этого устройства.':'После заявки здесь появится ваша история. Данные хранятся только на вашем устройстве.')).style.margin='0 0 10px';
 d.o.slice().reverse().forEach(function(o){var r=el('div');r.style.cssText='border-top:1px solid var(--line);padding:10px 0';r.appendChild(el('b',null,'Заявка '+o.id+' · '+o.s));var l=el('div',null,o.b+' · '+ru(o.d)+', '+o.t);l.style.cssText='color:var(--muted);font-size:14px';r.appendChild(l);box.appendChild(r)});
 if(d.o.length)box.appendChild(el('p','note','Статус заявки подтвердим вам в мессенджере или по телефону.'));
 if(d.p&&d.p.n||d.o.length){var c=el('button','chip','Удалить мои данные с этого устройства');c.type='button';c.onclick=function(){try{localStorage.removeItem(LS)}catch(e){}cab()};box.appendChild(c)}}
-var sd=ld();if(sd.p&&sd.p.n){F.n.value=sd.p.n;F.p.value=sd.p.p||'';F.a.value=sd.p.a||''}
+var sd=ld();if(sd.p&&sd.p.n){F.n.value=sd.p.n;F.p.value=formatPhone(sd.p.p||'+7');F.a.value=sd.p.a||''}else{F.p.value='+7'}
 cab();
 // ---- отправка
 function msgLinks(){var t="https://t.me/"+TG;$('ftg').href=t;if(MAXLINK&&/^https:\/\//.test(MAXLINK)){$('fmx').href=MAXLINK;$('fmx').hidden=false}}
