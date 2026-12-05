@@ -1,4 +1,5 @@
 src/
+migrations/
 wrangler.jsonc
 README.md
 .assetsignore
