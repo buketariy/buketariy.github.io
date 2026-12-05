@@ -24,7 +24,7 @@ export default {
     }
 
     if (url.pathname !== "/api/orders") {
-      return json({ ok: false, error: "Not found" }, 404);
+      return env.ASSETS.fetch(request);
     }
 
     if (request.method !== "POST") {
@@ -108,7 +108,7 @@ export default {
         )
       ];
 
-      const result = await env.DB.batch(statements);
+      await env.DB.batch(statements);
       const orderRow = await env.DB.prepare(
         "SELECT id FROM orders WHERE public_id = ?"
       ).bind(publicId).first();
