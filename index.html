@@ -306,7 +306,7 @@ return "Заявка "+id+"\nИмя: "+d.get('n')+"\nТелефон заказч
 function saveLocalOrder(d,id){
 var x=ld();
 x.o.push({id:id,b:String(d.get('b')).split('\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Подготовлена к отправке'});
-if($('rm').checked)x.p={n:d.get('n'),p:d.get('p'),a:d.get('a')};else x.p={};
+if($('rm').checked)x.p={n:d.get('n'),p:d.get('p'),rp:d.get('rp')||'',a:d.get('a')};else x.p={};
 sv(x);cab();
 }
 function closeChannel(){ $('channelModal').hidden=true; }
