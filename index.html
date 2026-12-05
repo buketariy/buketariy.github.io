@@ -364,12 +364,14 @@ items:items
 var result=await response.json();
 if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось сохранить заявку');
 var id=result.publicId;
-saveLocalOrder(d,id);
+// Сначала показываем подтверждение: локальная история не должна мешать приёму заказа.
 $('dtt').textContent='Заказ принят!';
 $('dn').textContent='Заявка сохранена. Мы уже получили её в рабочую систему и Telegram и свяжемся с вами для подтверждения заказа.';
 $('done').hidden=false;
-CART=[];sc();rc();F.reset();
 $('done').scrollIntoView({behavior:'smooth',block:'center'});
+// Локальная история и очистка корзины — вспомогательные действия.
+try{saveLocalOrder(d,id);}catch(localErr){console.warn('Не удалось сохранить локальную историю заказа:',localErr);}
+try{CART=[];sc();rc();F.reset();}catch(cleanupErr){console.warn('Не удалось очистить локальную корзину:',cleanupErr);}
 }catch(err){
 alert('Не удалось сохранить заявку на сервере. Пожалуйста, попробуйте ещё раз. '+(err.message||''));
 }finally{
