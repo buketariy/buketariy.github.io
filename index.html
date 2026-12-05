@@ -165,6 +165,7 @@ footer .fc a{font-size:13px}
 <h2 id="order">Оформление заказа</h2>
 <form id="f">
 <div class="two"><label>Ваше имя<input name="n" required autocomplete="name"></label><label>Телефон<div class="phone-control"><span class="phone-prefix" aria-hidden="true">+7</span><input name="p" id="phone" type="tel" inputmode="numeric" required placeholder="999 123-45-67" autocomplete="tel" maxlength="10" pattern="[0-9]{10}" aria-describedby="phoneHint"></div><small id="phoneHint" class="muted">Введите 10 цифр номера</small></label></div>
+<label>Телефон получателя <small class="muted">(для связи и вручения букета; заполните, если отличается от вашего)</small><div class="phone-control"><span class="phone-prefix" aria-hidden="true">+7</span><input name="rp" id="recipientPhone" type="tel" inputmode="numeric" placeholder="999 123-45-67" autocomplete="tel-national" maxlength="10" pattern="[0-9]{10}" aria-describedby="recipientPhoneHint"></div><small id="recipientPhoneHint" class="muted">Необязательно, если получатель — вы</small></label>
 <label>Ваш заказ<textarea name="b" id="b" rows="4" required placeholder="Добавьте букет в корзину или опишите пожелания"></textarea></label>
 <label>Адрес доставки<input name="a" required autocomplete="street-address"></label>
 <div class="two"><label>Дата доставки<input type="date" name="d" id="dt" required></label><label>Время<select name="t"><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option><option>Точное время напишу в комментарии</option></select></label></div>
@@ -248,6 +249,7 @@ function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
 var phoneInput=$('phone');
+var recipientPhoneInput=$('recipientPhone');
 function phoneDigits(value){
 var raw=String(value||'').trim();
 var digits=raw.replace(/\D/g,'');
@@ -274,6 +276,17 @@ phoneInput.value=digits;
 phoneInput.setSelectionRange(digits.length,digits.length);
 phoneInput.setCustomValidity(digits.length===10?'':'Введите ровно 10 цифр номера после +7');
 });
+recipientPhoneInput.addEventListener('input',function(){
+var digits=phoneDigits(recipientPhoneInput.value);
+recipientPhoneInput.value=digits;
+recipientPhoneInput.setCustomValidity(!digits||digits.length===10?'':'Введите 10 цифр номера получателя');
+});
+recipientPhoneInput.addEventListener('paste',function(e){
+e.preventDefault();
+var digits=phoneDigits((e.clipboardData||window.clipboardData).getData('text'));
+recipientPhoneInput.value=digits;
+recipientPhoneInput.setCustomValidity(!digits||digits.length===10?'':'Введите 10 цифр номера получателя');
+});
 
 [["Сегодня",0],["Завтра",1],["Послезавтра",2]].forEach(function(q){var b=el('button','chip',q[0]);b.type='button';b.onclick=function(){dt.value=ymd(q[1])};$('qd').appendChild(b)});
 function cab(){var d=ld(),box=$('cabbox');if(!box)return;box.innerHTML='';
@@ -281,14 +294,14 @@ box.appendChild(el('p',null,d.p&&d.p.n?'Здравствуйте, '+d.p.n+'! З�
 d.o.slice().reverse().forEach(function(o){var r=el('div');r.style.cssText='border-top:1px solid var(--line);padding:10px 0';r.appendChild(el('b',null,'Заявка '+o.id+' · '+o.s));var l=el('div',null,o.b+' · '+ru(o.d)+', '+o.t);l.style.cssText='color:var(--muted);font-size:14px';r.appendChild(l);box.appendChild(r)});
 if(d.o.length)box.appendChild(el('p','note','Статус заявки подтвердим вам в мессенджере или по телефону.'));
 if(d.p&&d.p.n||d.o.length){var c=el('button','chip','Удалить мои данные с этого устройства');c.type='button';c.onclick=function(){try{localStorage.removeItem(LS)}catch(e){}cab()};box.appendChild(c)}}
-var sd=ld();if(sd.p&&sd.p.n){F.n.value=sd.p.n;F.p.value=phoneDigits(sd.p.p||'');F.a.value=sd.p.a||''}else{F.p.value=''}
+var sd=ld();if(sd.p&&sd.p.n){F.n.value=sd.p.n;F.p.value=phoneDigits(sd.p.p||'');F.a.value=sd.p.a||'';recipientPhoneInput.value=phoneDigits(sd.p.rp||'')}else{F.p.value='';recipientPhoneInput.value=''}
 cab();
 // ---- отправка
 function msgLinks(){var t="https://t.me/"+TG;$('ftg').href=t;if(MAXLINK&&/^https:\/\//.test(MAXLINK)){$('fmx').href=MAXLINK;$('fmx').hidden=false}}
 msgLinks();
 var pendingOrder=null;
 function buildOrderMessage(d,id){
-return "Заявка "+id+"\nИмя: "+d.get('n')+"\nТелефон: "+d.get('p')+"\nЗаказ:\n"+d.get('b')+"\nАдрес: "+d.get('a')+"\nДата: "+ru(d.get('d'))+"\nВремя: "+d.get('t')+"\nКомментарий: "+(d.get('c')||"—")+"\nСогласие на обработку персональных данных: дано";
+return "Заявка "+id+"\nИмя: "+d.get('n')+"\nТелефон заказчика: "+d.get('p')+"\nТелефон получателя: "+(d.get('rp')||"не указан")+"\nЗаказ:\n"+d.get('b')+"\nАдрес: "+d.get('a')+"\nДата: "+ru(d.get('d'))+"\nВремя: "+d.get('t')+"\nКомментарий: "+(d.get('c')||"—")+"\nСогласие на обработку персональных данных: дано";
 }
 function saveLocalOrder(d,id){
 var x=ld();
@@ -348,6 +361,10 @@ var phoneDigitsOnly=phoneDigits(phoneInput.value);
 if(phoneDigitsOnly.length!==10){phoneInput.setCustomValidity('Введите ровно 10 цифр номера после +7');phoneInput.reportValidity();phoneInput.focus();return;}
 phoneInput.setCustomValidity('');
 d.set('p','+7'+phoneDigitsOnly);
+var recipientDigits=phoneDigits(recipientPhoneInput.value);
+if(recipientDigits&&recipientDigits.length!==10){recipientPhoneInput.setCustomValidity('Введите ровно 10 цифр номера получателя');recipientPhoneInput.reportValidity();recipientPhoneInput.focus();return;}
+recipientPhoneInput.setCustomValidity('');
+d.set('rp',recipientDigits?'+7'+recipientDigits:'');
 var orderDescription=String(d.get('b')||'').trim();
 var items=CART.map(function(it){return {
 productName:it.n+' ('+it.s+')',
@@ -365,6 +382,7 @@ headers:{'Content-Type':'application/json'},
 body:JSON.stringify({
 customerName:d.get('n'),
 customerPhone:d.get('p'),
+recipientPhone:d.get('rp')||'',
 orderDescription:orderDescription,
 deliveryType:'delivery',
 deliveryAddress:d.get('a'),
