@@ -164,6 +164,19 @@ async function adminRoute(request, env, url) {
     return json({ ok: true, deleted: true });
   }
 
+  const assignMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/assign$/);
+  if (assignMatch && request.method === "PATCH") {
+    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
+    let body;
+    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+    const assignedTo = text(body.assignedTo, 100);
+    const order = await env.DB.prepare("SELECT id FROM orders WHERE public_id = ?").bind(assignMatch[1]).first();
+    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
+    await env.DB.prepare("UPDATE orders SET assigned_to = ?, updated_at = datetime('now') WHERE id = ?").bind(assignedTo, order.id).run();
+    await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'assigned', ?)").bind(order.id, assignedTo ? "Ответственный назначен: " + assignedTo : "Ответственный снят").run();
+    return json({ ok: true, assignedTo });
+  }
+
   const statusMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/status$/);
   if (statusMatch && request.method === "PATCH") {
     if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
