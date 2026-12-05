@@ -5,7 +5,7 @@ const SESSION_TTL_SECONDS=8*60*60;
 function base64url(bytes){let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
 function fromBase64url(value){const normalized=value.replace(/-/g,"+").replace(/_/g,"/");const binary=atob(normalized+"=".repeat((4-normalized.length%4)%4));return Uint8Array.from(binary,char=>char.charCodeAt(0));}
 async function signSession(payload,secret){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const sig=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(payload));return base64url(new Uint8Array(sig));}
-async function hashPassword(password,saltBytes){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:saltBytes,iterations:210000,hash:"SHA-256"},key,256);return new Uint8Array(bits);}
+async function hashPassword(password,saltBytes){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:saltBytes,iterations:100000,hash:"SHA-256"},key,256);return new Uint8Array(bits);}
 async function makePasswordHash(password){const salt=crypto.getRandomValues(new Uint8Array(16));const hash=await hashPassword(password,salt);return base64url(salt)+"."+base64url(hash);}
 async function verifyPassword(password,stored){try{const parts=stored.split(".");if(parts.length!==2)return false;const hash=await hashPassword(password,fromBase64url(parts[0]));return base64url(hash)===parts[1];}catch{return false;}}
 function tomskDate(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tomsk",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const p={};for(const x of parts)p[x.type]=x.value;return p.year+"-"+p.month+"-"+p.day;}
@@ -37,7 +37,7 @@ async function adminRoute(request,env,url){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const name=text(body.name,100),username=text(body.username,50).toLowerCase(),password=text(body.password,200);
-  if(!name||!/^[a-z0-9._-]{3,50}$/.test(username)||password.length<10)return json({ok:false,error:"Имя обязательно, логин: 3–50 символов (латиница/цифры/._-), пароль — минимум 10 символов"},400);
+  if(!name||!/^[a-z0-9._-]{3,50}$/.test(username)||password.length<6)return json({ok:false,error:"Имя обязательно, логин: 3–50 символов (латиница/цифры/._-), пароль — минимум 6 символов"},400);
   try{const hash=await makePasswordHash(password);await env.DB.prepare("INSERT INTO employees (name,username,password_hash) VALUES (?,?,?)").bind(name,username,hash).run();return json({ok:true,created:true});}
   catch(error){const message=String(error?.message||"");if(/UNIQUE constraint failed:\s*employees\.username/i.test(message))return json({ok:false,error:"Такой логин уже занят. Попробуй другой логин."},409);return json({ok:false,error:"Ошибка базы данных при создании сотрудника: "+(message||"неизвестная ошибка").slice(0,180)},500);}
  }
@@ -49,7 +49,7 @@ async function adminRoute(request,env,url){
   if(typeof body.onDuty==="boolean"){await env.DB.prepare("UPDATE employees SET duty_date=?,updated_at=datetime('now') WHERE id=?").bind(body.onDuty?today:"",id).run();return json({ok:true,onDuty:body.onDuty});}
   if(typeof body.active==="boolean"){await env.DB.prepare("UPDATE employees SET is_active=?,updated_at=datetime('now') WHERE id=?").bind(body.active?1:0,id).run();return json({ok:true,active:body.active});}
   if(body.name!==undefined){const name=text(body.name,100);if(!name)return json({ok:false,error:"Имя не может быть пустым"},400);await env.DB.prepare("UPDATE employees SET name=?,updated_at=datetime('now') WHERE id=?").bind(name,id).run();return json({ok:true});}
-  if(body.password!==undefined){const password=text(body.password,200);if(password.length<10)return json({ok:false,error:"Новый пароль должен быть не короче 10 символов"},400);const hash=await makePasswordHash(password);await env.DB.prepare("UPDATE employees SET password_hash=?,updated_at=datetime('now') WHERE id=?").bind(hash,id).run();return json({ok:true});}
+  if(body.password!==undefined){const password=text(body.password,200);if(password.length<6)return json({ok:false,error:"Новый пароль должен быть не короче 6 символов"},400);const hash=await makePasswordHash(password);await env.DB.prepare("UPDATE employees SET password_hash=?,updated_at=datetime('now') WHERE id=?").bind(hash,id).run();return json({ok:true});}
   return json({ok:false,error:"Нет изменений"},400);
  }
  if(url.pathname==="/api/admin/orders"&&request.method==="GET"){
