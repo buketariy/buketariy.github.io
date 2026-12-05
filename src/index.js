@@ -230,6 +230,16 @@ export default {
       return json({ ok: false, error: "Phone number must contain exactly 10 digits after +7" }, 400);
     }
     const customerPhone = "+7" + normalizedPhoneDigits;
+    const recipientPhoneRaw = text(body.recipientPhone, 40);
+    const recipientDigits = recipientPhoneRaw.replace(/\D/g, "");
+    const normalizedRecipientDigits =
+      recipientDigits.length === 11 && (recipientDigits[0] === "7" || recipientDigits[0] === "8")
+        ? recipientDigits.slice(1)
+        : recipientDigits;
+    if (recipientPhoneRaw && normalizedRecipientDigits.length !== 10) {
+      return json({ ok: false, error: "Recipient phone must contain exactly 10 digits after +7" }, 400);
+    }
+    const recipientPhone = recipientPhoneRaw ? "+7" + normalizedRecipientDigits : "";
     const orderDescription = text(body.orderDescription, 5000);
     const deliveryAddress = text(body.deliveryAddress, 500);
     const deliveryDate = text(body.deliveryDate, 20);
@@ -270,12 +280,12 @@ export default {
           INSERT INTO orders (
             public_id, customer_name, customer_phone, delivery_type,
             delivery_address, delivery_date, delivery_time, customer_comment,
-            order_description, channel, total_amount
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            order_description, channel, total_amount, recipient_phone
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           publicId, customerName, customerPhone, text(body.deliveryType, 40) || "delivery",
           deliveryAddress, deliveryDate, deliveryTime, customerComment,
-          orderDescription, channel, totalAmount
+          orderDescription, channel, totalAmount, recipientPhone
         )
       ];
 
