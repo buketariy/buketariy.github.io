@@ -150,7 +150,7 @@ footer .fc a{font-size:13px}
 #f .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;min-width:0}
 #f .two>label{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;min-width:0;width:100%;max-width:100%}
 #f .two>label>input,#f .two>label>select{display:block;width:100%;min-width:0;max-width:100%;height:44px;box-sizing:border-box;margin:0}
-#f #dt{display:block;width:100%;min-width:0;max-width:100%;min-inline-size:0;justify-self:stretch;box-sizing:border-box;height:44px;margin:0;padding:0 8px}
+#f #dt{display:block;width:calc(100% - 10px);min-width:0;max-width:calc(100% - 10px);min-inline-size:0;justify-self:start;box-sizing:border-box;height:44px;margin:0 0 0 -2px;padding:0 8px}
 #f select[name="t"]{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 #f label:has(#recipientPhone)>.phone-control{max-width:280px}
 main>h2:not(#catalog){margin-top:clamp(52px,6vw,72px)}
