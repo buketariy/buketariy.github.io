@@ -23,7 +23,7 @@ export default {
       return json({ ok: true, service: "buketariy-api", databaseConfigured: Boolean(env.DB) });
     }
 
-    const channelMatch = url.pathname.match(/^\\/api\\/orders\\/(BK-[A-Z0-9]+)\\/channel$/);
+    const channelMatch = url.pathname.match(/^\/api\/orders\/(BK-[A-Z0-9]+)\/channel$/);
     if (channelMatch && request.method === "PATCH") {
       if (!env.DB) return json({ ok: false, error: "Database binding DB is not configured" }, 503);
       let update;
