@@ -123,7 +123,7 @@ async function adminRoute(request, env, url) {
     return json({ ok: true, orders: rows.results || [] });
   }
 
-  const detailMatch = url.pathname.match(/^\\/api\\/admin\\/orders\\/(BK-[A-Z0-9]+)$/);
+  const detailMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
   if (detailMatch && request.method === "GET") {
     const order = await env.DB.prepare("SELECT * FROM orders WHERE public_id = ?").bind(detailMatch[1]).first();
     if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
@@ -132,7 +132,7 @@ async function adminRoute(request, env, url) {
     return json({ ok: true, order, items: items.results || [], events: events.results || [] });
   }
 
-  const statusMatch = url.pathname.match(/^\\/api\\/admin\\/orders\\/(BK-[A-Z0-9]+)\\/status$/);
+  const statusMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/status$/);
   if (statusMatch && request.method === "PATCH") {
     if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
     let body;
