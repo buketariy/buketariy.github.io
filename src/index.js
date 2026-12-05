@@ -39,7 +39,7 @@ async function adminRoute(request,env,url){
   const name=text(body.name,100),username=text(body.username,50).toLowerCase(),password=text(body.password,200);
   if(!name||!/^[a-z0-9._-]{3,50}$/.test(username)||password.length<10)return json({ok:false,error:"Имя обязательно, логин: 3–50 символов (латиница/цифры/._-), пароль — минимум 10 символов"},400);
   try{const hash=await makePasswordHash(password);await env.DB.prepare("INSERT INTO employees (name,username,password_hash) VALUES (?,?,?)").bind(name,username,hash).run();return json({ok:true,created:true});}
-  catch{return json({ok:false,error:"Такой логин уже занят"},409);}
+  catch(error){const message=String(error?.message||"");if(/UNIQUE constraint failed:\s*employees\.username/i.test(message))return json({ok:false,error:"Такой логин уже занят. Попробуй другой логин."},409);return json({ok:false,error:"Ошибка базы данных при создании сотрудника: "+(message||"неизвестная ошибка").slice(0,180)},500);}
  }
  const employeeMatch=url.pathname.match(/^\/api\/admin\/employees\/(\d+)$/);
  if(employeeMatch&&request.method==="PATCH"){
