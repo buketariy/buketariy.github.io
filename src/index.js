@@ -150,6 +150,26 @@ async function adminRoute(request, env, url) {
     return json({ ok: true, order, items: items.results || [], events: events.results || [] });
   }
 
+  const contactMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/contacts$/);
+  if (contactMatch && request.method === "POST") {
+    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
+    let body;
+    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+    const contactType = text(body.contactType, 30);
+    const note = text(body.note, 2000);
+    const allowedTypes = ["call", "message", "meeting", "other"];
+    if (!allowedTypes.includes(contactType) || !note) {
+      return json({ ok: false, error: "Укажите тип контакта и результат общения" }, 400);
+    }
+    const order = await env.DB.prepare("SELECT id FROM orders WHERE public_id = ?").bind(contactMatch[1]).first();
+    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
+    const typeLabels = { call: "Звонок", message: "Сообщение", meeting: "Встреча", other: "Другое" };
+    const actorLabel = role === "owner" ? "Главный администратор" : "Сотрудник";
+    await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'contact', ?)")
+      .bind(order.id, actorLabel + " · " + typeLabels[contactType] + ": " + note).run();
+    return json({ ok: true, saved: true });
+  }
+
   const deleteMatch = url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
   if (deleteMatch && request.method === "DELETE") {
     if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
