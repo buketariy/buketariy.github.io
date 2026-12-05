@@ -250,7 +250,7 @@ var dt=$('dt'),F=$('f');dt.min=ymd(0);
 var phoneInput=$('phone');
 function phoneDigits(value){
 var raw=String(value||'').trim();
-var digits=raw.replace(/\\D/g,'');
+var digits=raw.replace(/\D/g,'');
 if(digits.length===11&&(digits[0]==='7'||digits[0]==='8'))digits=digits.slice(1);
 return digits.slice(0,10);
 }
@@ -258,7 +258,7 @@ phoneInput.value='';
 phoneInput.addEventListener('input',function(){
 var before=phoneInput.value;
 var pos=phoneInput.selectionStart||before.length;
-var cleaned=before.replace(/\\D/g,'');
+var cleaned=before.replace(/\D/g,'');
 if(cleaned.length===11&&(cleaned[0]==='7'||cleaned[0]==='8'))cleaned=cleaned.slice(1);
 cleaned=cleaned.slice(0,10);
 phoneInput.value=cleaned;
