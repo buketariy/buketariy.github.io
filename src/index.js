@@ -20,7 +20,7 @@ const SESSION_TTL_SECONDS = 8 * 60 * 60;
 function base64url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 function fromBase64url(value) {
@@ -113,7 +113,7 @@ async function adminRoute(request, env, url) {
     if (status && status !== "all") { clauses.push("status = ?"); params.push(status); }
     if (query) {
       clauses.push("(public_id LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?)");
-      const pattern = "%" + query.replace(/[\\%_]/g, "\\export default {") + "%";
+      const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
       params.push(pattern, pattern, pattern);
     }
     const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
