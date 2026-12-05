@@ -112,9 +112,9 @@ async function adminRoute(request, env, url) {
     const params = [];
     if (status && status !== "all") { clauses.push("status = ?"); params.push(status); }
     if (query) {
-      clauses.push("(public_id LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?)");
+      clauses.push("(public_id LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ? OR recipient_phone LIKE ?)");
       const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
-      params.push(pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, pattern);
     }
     const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
     const rows = await env.DB.prepare(
