@@ -142,7 +142,13 @@ footer .fc a{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
-.phone-control{display:flex;align-items:center;border:1px solid var(--line);background:#fffdfa;border-radius:2px;min-width:0}.phone-control:focus-within{outline:1px solid #697363;border-color:#697363}.phone-control .phone-prefix{padding:12px 0 12px 12px;color:var(--text);font:inherit;font-size:14px;white-space:nowrap}.phone-control #phone{min-width:0;flex:1;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding-left:8px}.phone-control #phone:focus{outline:0!important}</style>
+.phone-control{display:flex;align-items:center;border:1px solid var(--line);background:#fffdfa;border-radius:2px;min-width:0}.phone-control:focus-within{outline:1px solid #697363;border-color:#697363}.phone-control .phone-prefix{padding:12px 0 12px 12px;color:var(--text);font:inherit;font-size:14px;white-space:nowrap}.phone-control #phone{min-width:0;flex:1;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding-left:8px}.phone-control #phone:focus{outline:0!important}
+/* Выравнивание полей заказа и компактный телефон получателя */
+#f .two{align-items:start}
+#f .two>label{align-content:start}
+#f .two>label>input,#f .two>label>.phone-control{margin-top:0;min-height:44px}
+#f label:has(#recipientPhone)>.phone-control{max-width:280px}
+</style>
 </head>
 <body>
 <header><div class="w"><a class="logo" href="#top">БУКЕТАРИЙ</a><nav><a class="h" href="#catalog">Каталог</a><a class="h" href="#info">Доставка</a><a class="h" href="#care">Уход</a><button class="cartb" id="cartb" type="button" aria-label="Корзина">🧺<span id="cc">0</span></button><a class="btn s" href="#order">Заказать</a></nav></div></header>
