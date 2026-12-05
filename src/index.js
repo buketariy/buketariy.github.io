@@ -15,12 +15,152 @@ function validInteger(value, min = 0, max = 100000000) {
   return Number.isSafeInteger(value) && value >= min && value <= max;
 }
 
+const SESSION_TTL_SECONDS = 8 * 60 * 60;
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+async function signSession(payload, secret) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return base64url(new Uint8Array(signature));
+}
+
+async function validAdminSession(request, env) {
+  if (!env.ADMIN_SESSION_SECRET) return false;
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|; )buketariy_admin=([^;]+)/);
+  if (!match) return false;
+  const parts = match[1].split(".");
+  if (parts.length !== 2) return false;
+  try {
+    const payload = new TextDecoder().decode(fromBase64url(parts[0]));
+    const expiry = Number(payload);
+    if (!Number.isSafeInteger(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+    const expected = await signSession(payload, env.ADMIN_SESSION_SECRET);
+    return expected === parts[1];
+  } catch {
+    return false;
+  }
+}
+
+function sameOrigin(request, url) {
+  const origin = request.headers.get("Origin");
+  return !origin || origin === url.origin;
+}
+
+async function adminRoute(request, env, url) {
+  if (!env.DB) return json({ ok: false, error: "Database binding is not configured" }, 503);
+
+  if (url.pathname === "/api/admin/login" && request.method === "POST") {
+    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
+    if (!env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) {
+      return json({ ok: false, error: "Admin secrets are not configured" }, 503);
+    }
+    let body;
+    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+    const supplied = text(body.password, 300);
+    const expected = env.ADMIN_PASSWORD;
+    const suppliedBytes = new TextEncoder().encode(supplied);
+    const expectedBytes = new TextEncoder().encode(expected);
+    let mismatch = suppliedBytes.length ^ expectedBytes.length;
+    const length = Math.max(suppliedBytes.length, expectedBytes.length);
+    for (let i = 0; i < length; i++) mismatch |= (suppliedBytes[i] || 0) ^ (expectedBytes[i] || 0);
+    if (mismatch !== 0) return json({ ok: false, error: "Неверный пароль" }, 401);
+    const payload = String(Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS);
+    const signature = await signSession(payload, env.ADMIN_SESSION_SECRET);
+    const token = base64url(new TextEncoder().encode(payload)) + "." + signature;
+    return new Response(JSON.stringify({ ok: true }), {
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "set-cookie": "buketariy_admin=" + token + "; Path=/; Max-Age=" + SESSION_TTL_SECONDS + "; HttpOnly; Secure; SameSite=Strict"
+      }
+    });
+  }
+
+  if (url.pathname === "/api/admin/logout" && request.method === "POST") {
+    return new Response(JSON.stringify({ ok: true }), {
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "set-cookie": "buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
+      }
+    });
+  }
+
+  if (!(await validAdminSession(request, env))) {
+    return json({ ok: false, error: "Требуется вход администратора" }, 401);
+  }
+
+  if (url.pathname === "/api/admin/orders" && request.method === "GET") {
+    const status = text(url.searchParams.get("status"), 30);
+    const query = text(url.searchParams.get("q"), 100);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 50));
+    const clauses = [];
+    const params = [];
+    if (status && status !== "all") { clauses.push("status = ?"); params.push(status); }
+    if (query) {
+      clauses.push("(public_id LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?)");
+      const pattern = "%" + query.replace(/[\\%_]/g, "\\export default {") + "%";
+      params.push(pattern, pattern, pattern);
+    }
+    const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
+    const rows = await env.DB.prepare(
+      "SELECT * FROM orders" + where + " ORDER BY id DESC LIMIT ?"
+    ).bind(...params, limit).all();
+    return json({ ok: true, orders: rows.results || [] });
+  }
+
+  const detailMatch = url.pathname.match(/^\\/api\\/admin\\/orders\\/(BK-[A-Z0-9]+)$/);
+  if (detailMatch && request.method === "GET") {
+    const order = await env.DB.prepare("SELECT * FROM orders WHERE public_id = ?").bind(detailMatch[1]).first();
+    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
+    const items = await env.DB.prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id").bind(order.id).all();
+    const events = await env.DB.prepare("SELECT * FROM order_events WHERE order_id = ? ORDER BY id DESC").bind(order.id).all();
+    return json({ ok: true, order, items: items.results || [], events: events.results || [] });
+  }
+
+  const statusMatch = url.pathname.match(/^\\/api\\/admin\\/orders\\/(BK-[A-Z0-9]+)\\/status$/);
+  if (statusMatch && request.method === "PATCH") {
+    if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
+    let body;
+    try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+    const allowed = ["new", "accepted", "in_progress", "completed", "cancelled"];
+    if (!allowed.includes(body.status)) return json({ ok: false, error: "Недопустимый статус" }, 400);
+    const order = await env.DB.prepare("SELECT id, status FROM orders WHERE public_id = ?").bind(statusMatch[1]).first();
+    if (!order) return json({ ok: false, error: "Заявка не найдена" }, 404);
+    await env.DB.prepare("UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(body.status, order.id).run();
+    await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'status_changed', ?)")
+      .bind(order.id, "Статус изменён: " + order.status + " → " + body.status).run();
+    return json({ ok: true, updated: true });
+  }
+
+  return json({ ok: false, error: "Not found" }, 404);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "buketariy-api", databaseConfigured: Boolean(env.DB) });
+    }
+
+    if (url.pathname.startsWith("/api/admin/")) {
+      return adminRoute(request, env, url);
     }
 
     const channelMatch = url.pathname.match(/^\/api\/orders\/(BK-[A-Z0-9]+)\/channel$/);
