@@ -220,7 +220,16 @@ export default {
     }
 
     const customerName = text(body.customerName, 100);
-    const customerPhone = text(body.customerPhone, 40);
+    const customerPhoneRaw = text(body.customerPhone, 40);
+    const phoneDigits = customerPhoneRaw.replace(/\D/g, "");
+    const normalizedPhoneDigits =
+      phoneDigits.length === 11 && (phoneDigits[0] === "7" || phoneDigits[0] === "8")
+        ? phoneDigits.slice(1)
+        : phoneDigits;
+    if (normalizedPhoneDigits.length !== 10) {
+      return json({ ok: false, error: "Phone number must contain exactly 10 digits after +7" }, 400);
+    }
+    const customerPhone = "+7" + normalizedPhoneDigits;
     const orderDescription = text(body.orderDescription, 5000);
     const deliveryAddress = text(body.deliveryAddress, 500);
     const deliveryDate = text(body.deliveryDate, 20);
