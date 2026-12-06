@@ -169,7 +169,6 @@ async function adminRoute(request,env,url){
    if(canReturn+1e-8<quantity)return json({ok:false,error:"По этому заказу можно вернуть максимум "+canReturn+" единиц выбранного материала"},409);
    let left=quantity;const statements=[];
    for(const row of consumed.results||[]){if(left<=1e-8)break;const qty=Math.min(left,Number(row.available_qty));left-=qty;
-    statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining+? WHERE id=? AND item_id=?").bind(qty,row.batch_id,itemId));
     statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?)").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
    }
    await env.DB.batch(statements);
@@ -184,7 +183,6 @@ async function adminRoute(request,env,url){
   for(const batch of batches.results||[]){
    if(left<=1e-8)break;
    const take=Math.min(left,Number(batch.qty_remaining));left-=take;
-   statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining-? WHERE id=? AND qty_remaining>=?").bind(take,batch.id,take));
    statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note) VALUES(?,?,'writeoff',?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,note||"Ручное списание / порча"));
   }
   await env.DB.batch(statements);
@@ -251,6 +249,26 @@ async function adminRoute(request,env,url){
   const order=await env.DB.prepare("SELECT * FROM orders WHERE public_id=?").bind(detailMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
   const items=await env.DB.prepare("SELECT * FROM order_items WHERE order_id=? ORDER BY id").bind(order.id).all(),events=await env.DB.prepare("SELECT * FROM order_events WHERE order_id=? ORDER BY id DESC").bind(order.id).all();return json({ok:true,order,items:items.results||[],events:events.results||[]});
  }
+const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/items$/);
+ if(itemsMatch&&request.method==="POST"){
+  if(role!=="owner")return json({ok:false,error:"Добавлять позиции может только главный администратор"},403);
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const productName=text(body.productName,200),quantity=Number(body.quantity),unitPrice=Number(body.unitPrice);
+  if(!productName||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000||!Number.isSafeInteger(unitPrice)||unitPrice<0||unitPrice>10000000)return json({ok:false,error:"Проверьте название, количество и цену за единицу"},400);
+  const lineTotal=quantity*unitPrice;if(!Number.isSafeInteger(lineTotal)||lineTotal>100000000)return json({ok:false,error:"Сумма позиции слишком велика"},400);
+  const order=await env.DB.prepare("SELECT id,status,total_amount FROM orders WHERE public_id=?").bind(itemsMatch[1]).first();
+  if(!order)return json({ok:false,error:"Заявка не найдена"},404);
+  if(!["new","accepted"].includes(order.status))return json({ok:false,error:"Состав можно менять только до начала работы"},409);
+  const deducted=await env.DB.prepare("SELECT id FROM inventory_order_deductions WHERE order_id=?").bind(order.id).first();
+  if(deducted)return json({ok:false,error:"По заказу уже списаны материалы. Состав менять нельзя."},409);
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO order_items(order_id,product_name,quantity,unit_price,line_total) VALUES(?,?,?,?,?)").bind(order.id,productName,quantity,unitPrice,lineTotal),
+   env.DB.prepare("UPDATE orders SET total_amount=total_amount+?,updated_at=datetime('now') WHERE id=?").bind(lineTotal,order.id),
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'item_added',?)").bind(order.id,"Добавлена позиция: "+productName+" × "+quantity+" · "+lineTotal+" ₽")
+  ]);
+  return json({ok:true,added:true,lineTotal});
+ }
  const contactMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/contacts$/);
  if(contactMatch&&request.method==="POST"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
@@ -310,7 +328,6 @@ async function adminRoute(request,env,url){
      for(const batch of batches.results||[]){
       if(left<=1e-8)break;
       const take=Math.min(left,Number(batch.qty_remaining));left-=take;totalCost+=take*Number(batch.unit_cost);used.push({take,cost:Number(batch.unit_cost)});
-      statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining-? WHERE id=? AND qty_remaining>=?").bind(take,batch.id,take));
       statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'consumption',?,?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,order.id,"Списание по заказу "+statusMatch[1]));
      }
      for(const p of parts){
