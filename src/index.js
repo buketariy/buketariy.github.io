@@ -158,11 +158,19 @@ async function adminRoute(request,env,url){
   const item=await env.DB.prepare("SELECT id FROM inventory_items WHERE id=? AND is_active=1").bind(itemId).first();
   if(!item)return json({ok:false,error:"Позиция склада не найдена"},404);
   if(type==="return"){
-   if(!validInteger(unitCost))return json({ok:false,error:"Укажите закупочную стоимость возвращаемого материала за единицу"},400);
-   await env.DB.batch([
-    env.DB.prepare("INSERT INTO inventory_batches(item_id,qty_received,qty_remaining,unit_cost,supplier,note) VALUES(?,?,?,?,?,?)").bind(itemId,quantity,quantity,unitCost,"Возврат",note||"Возврат пригодного материала"),
-    env.DB.prepare("INSERT INTO inventory_movements(item_id,movement_type,qty_delta,unit_cost,note) VALUES(?,'return',?,?,?)").bind(itemId,quantity,unitCost,note||"Возврат пригодного материала")
-   ]);
+   const orderPublicId=text(body.orderPublicId,40);
+   if(!orderPublicId)return json({ok:false,error:"Укажите номер заказа, по которому возвращаете материал"},400);
+   const order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(orderPublicId).first();
+   if(!order)return json({ok:false,error:"Заказ не найден"},404);
+   const consumed=await env.DB.prepare("SELECT batch_id,MAX(unit_cost) AS unit_cost,SUM(CASE WHEN movement_type='consumption' THEN -qty_delta WHEN movement_type='return' THEN -qty_delta ELSE 0 END) AS available_qty,MIN(id) AS first_movement FROM inventory_movements WHERE order_id=? AND item_id=? AND batch_id IS NOT NULL AND movement_type IN ('consumption','return') GROUP BY batch_id HAVING available_qty>0 ORDER BY first_movement").bind(order.id,itemId).all();
+   const canReturn=(consumed.results||[]).reduce((sum,row)=>sum+Number(row.available_qty),0);
+   if(canReturn+1e-8<quantity)return json({ok:false,error:"По этому заказу можно вернуть максимум "+canReturn+" единиц выбранного материала"},409);
+   let left=quantity;const statements=[];
+   for(const row of consumed.results||[]){if(left<=1e-8)break;const qty=Math.min(left,Number(row.available_qty));left-=qty;
+    statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining+? WHERE id=? AND item_id=?").bind(qty,row.batch_id,itemId));
+    statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?,?)".replace("?,?,?,?,?)","?,?,?,?,?)")).bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
+   }
+   await env.DB.batch(statements);
    return json({ok:true,returned:true});
   }
   const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(itemId).all();
