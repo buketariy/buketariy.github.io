@@ -306,7 +306,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const productName=text(body.productName,200),quantity=Number(body.quantity),unitPrice=Number(body.unitPrice);
-  if(!productName||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000||!Number.isSafeInteger(unitPrice)||unitPrice<0||unitPrice>10000000)return json({ok:false,error:"Проверьте название, количество и цену за единицу"},400);
+  if(!productName||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000||!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>10000000)return json({ok:false,error:"Проверьте название, количество и цену за единицу"},400);
   const lineTotal=quantity*unitPrice;if(!Number.isSafeInteger(lineTotal)||lineTotal>100000000)return json({ok:false,error:"Сумма позиции слишком велика"},400);
   const order=await env.DB.prepare("SELECT id,status,total_amount,assigned_employee_id FROM orders WHERE public_id=?").bind(itemsMatch[1]).first();
   if(!order)return json({ok:false,error:"Заявка не найдена"},404);
