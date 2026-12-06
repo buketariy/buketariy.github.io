@@ -208,7 +208,7 @@ async function adminRoute(request,env,url){
  }
  if(url.pathname==="/api/admin/inventory/movements"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
-  const rows=await env.DB.prepare("SELECT m.id,m.batch_id,m.movement_type,m.qty_delta,m.unit_cost,ABS(m.qty_delta*m.unit_cost) AS total_cost,m.note,m.created_at,i.name AS item_name,i.unit,o.public_id AS order_public_id,b.supplier AS supplier FROM inventory_movements m JOIN inventory_items i ON i.id=m.item_id LEFT JOIN inventory_batches b ON b.id=m.batch_id LEFT JOIN orders o ON o.id=m.order_id ORDER BY m.id DESC LIMIT 100").all();
+  const rows=await env.DB.prepare("SELECT m.id,m.batch_id,m.movement_type,m.qty_delta,m.unit_cost,ABS(m.qty_delta*m.unit_cost) AS total_cost,m.note,m.created_at,m.actor_role,m.actor_employee_id,m.actor_name,i.name AS item_name,i.unit,o.public_id AS order_public_id,b.supplier AS supplier FROM inventory_movements m JOIN inventory_items i ON i.id=m.item_id LEFT JOIN inventory_batches b ON b.id=m.batch_id LEFT JOIN orders o ON o.id=m.order_id ORDER BY m.id DESC LIMIT 100").all();
   const summary=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN movement_type='receipt' THEN qty_delta*unit_cost ELSE 0 END),0) AS purchases_value,COALESCE(SUM(CASE WHEN movement_type='consumption' THEN -qty_delta*unit_cost ELSE 0 END),0) AS consumed_cost,COALESCE(SUM(CASE WHEN movement_type='writeoff' THEN -qty_delta*unit_cost ELSE 0 END),0) AS writeoff_cost,COALESCE(SUM(CASE WHEN movement_type='return' THEN qty_delta*unit_cost ELSE 0 END),0) AS returned_value,COALESCE(SUM(CASE WHEN movement_type='consumption' THEN -qty_delta*unit_cost WHEN movement_type='return' THEN -qty_delta*unit_cost ELSE 0 END),0) AS net_consumed_cost,(SELECT COALESCE(SUM(qty_remaining*unit_cost),0) FROM inventory_batches WHERE qty_remaining>0) AS stock_value FROM inventory_movements WHERE created_at>=datetime('now','-30 days')").first();
   return json({ok:true,movements:rows.results||[],last30Days:summary||{}});
  }
@@ -228,7 +228,7 @@ async function adminRoute(request,env,url){
   const item=await env.DB.prepare("SELECT id FROM inventory_items WHERE id=? AND is_active=1").bind(itemId).first();if(!item)return json({ok:false,error:"Позиция склада не найдена"},404);
   await env.DB.batch([
    env.DB.prepare("INSERT INTO inventory_batches(item_id,qty_received,qty_remaining,unit_cost,supplier,note) VALUES(?,?,?,?,?,?)").bind(itemId,quantity,quantity,unitCost,supplier,note),
-   env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note) SELECT item_id,last_insert_rowid(),'receipt',qty_received,unit_cost,? FROM inventory_batches WHERE id=last_insert_rowid()").bind(note||("Поступление от "+(supplier||"поставщика")))
+   env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note,actor_role,actor_employee_id,actor_name) SELECT item_id,last_insert_rowid(),'receipt',qty_received,unit_cost,?,'owner',NULL,'Главный администратор' FROM inventory_batches WHERE id=last_insert_rowid()").bind(note||("Поступление от "+(supplier||"поставщика")))
   ]);
   return json({ok:true,received:true});
  }
@@ -251,7 +251,7 @@ async function adminRoute(request,env,url){
    if(canReturn+1e-8<quantity)return json({ok:false,error:"По этому заказу можно вернуть максимум "+canReturn+" единиц выбранного материала"},409);
    let left=quantity;const statements=[];
    for(const row of consumed.results||[]){if(left<=1e-8)break;const qty=Math.min(left,Number(row.available_qty));left-=qty;
-    statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?)").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
+    statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,'return',?,?,?,?, 'owner',NULL,'Главный администратор')").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
    }
    statements.push(env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=CASE WHEN NOT EXISTS (SELECT 1 FROM inventory_movements m WHERE m.order_id=? AND m.batch_id IS NOT NULL AND m.movement_type IN ('consumption','return') GROUP BY m.batch_id HAVING SUM(CASE WHEN m.movement_type='consumption' THEN -m.qty_delta WHEN m.movement_type='return' THEN -m.qty_delta ELSE 0 END)>0.00000001) THEN 'returned' ELSE 'partial' END,updated_at=datetime('now') WHERE order_id=?").bind(order.id,order.id));
    statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'inventory_return',?)").bind(order.id,"Возвращено материала: "+quantity+" ед. · "+(note||"Пригодный материал")));
@@ -270,7 +270,7 @@ async function adminRoute(request,env,url){
   for(const batch of batches.results||[]){
    if(left<=1e-8)break;
    const take=Math.min(left,Number(batch.qty_remaining));left-=take;
-   statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note) VALUES(?,?,'writeoff',?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,lossNote));
+   statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,'writeoff',?,?,?,'owner',NULL,'Главный администратор')").bind(itemId,batch.id,-take,batch.unit_cost,lossNote));
   }
   await env.DB.batch(statements);
   return json({ok:true,writtenOff:true});
