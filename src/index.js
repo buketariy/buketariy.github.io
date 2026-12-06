@@ -185,7 +185,7 @@ async function adminRoute(request,env,url){
  }
  if(url.pathname==="/api/admin/inventory/movements"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
-  const rows=await env.DB.prepare("SELECT m.id,m.movement_type,m.qty_delta,m.unit_cost,ABS(m.qty_delta*m.unit_cost) AS total_cost,m.note,m.created_at,i.name AS item_name,i.unit,o.public_id AS order_public_id FROM inventory_movements m JOIN inventory_items i ON i.id=m.item_id LEFT JOIN orders o ON o.id=m.order_id ORDER BY m.id DESC LIMIT 100").all();
+  const rows=await env.DB.prepare("SELECT m.id,m.batch_id,m.movement_type,m.qty_delta,m.unit_cost,ABS(m.qty_delta*m.unit_cost) AS total_cost,m.note,m.created_at,i.name AS item_name,i.unit,o.public_id AS order_public_id,b.supplier AS supplier FROM inventory_movements m JOIN inventory_items i ON i.id=m.item_id LEFT JOIN inventory_batches b ON b.id=m.batch_id LEFT JOIN orders o ON o.id=m.order_id ORDER BY m.id DESC LIMIT 100").all();
   const summary=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN movement_type='receipt' THEN qty_delta*unit_cost ELSE 0 END),0) AS purchases_value,COALESCE(SUM(CASE WHEN movement_type='consumption' THEN -qty_delta*unit_cost ELSE 0 END),0) AS consumed_cost,COALESCE(SUM(CASE WHEN movement_type='writeoff' THEN -qty_delta*unit_cost ELSE 0 END),0) AS writeoff_cost,COALESCE(SUM(CASE WHEN movement_type='return' THEN qty_delta*unit_cost ELSE 0 END),0) AS returned_value FROM inventory_movements WHERE created_at>=datetime('now','-30 days')").first();
   return json({ok:true,movements:rows.results||[],last30Days:summary||{}});
  }
@@ -205,7 +205,7 @@ async function adminRoute(request,env,url){
   const item=await env.DB.prepare("SELECT id FROM inventory_items WHERE id=? AND is_active=1").bind(itemId).first();if(!item)return json({ok:false,error:"Позиция склада не найдена"},404);
   await env.DB.batch([
    env.DB.prepare("INSERT INTO inventory_batches(item_id,qty_received,qty_remaining,unit_cost,supplier,note) VALUES(?,?,?,?,?,?)").bind(itemId,quantity,quantity,unitCost,supplier,note),
-   env.DB.prepare("INSERT INTO inventory_movements(item_id,movement_type,qty_delta,unit_cost,note) VALUES(?,'receipt',?,?,?)").bind(itemId,quantity,unitCost,note||("Поступление от "+(supplier||"поставщика")))
+   env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note) SELECT item_id,id,'receipt',qty_received,unit_cost,? FROM inventory_batches WHERE id=(SELECT MAX(id) FROM inventory_batches)").bind(note||("Поступление от "+(supplier||"поставщика")))
   ]);
   return json({ok:true,received:true});
  }
