@@ -168,9 +168,12 @@ async function adminRoute(request,env,url){
    let left=quantity;const statements=[];
    for(const row of consumed.results||[]){if(left<=1e-8)break;const qty=Math.min(left,Number(row.available_qty));left-=qty;
     statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining+? WHERE id=? AND item_id=?").bind(qty,row.batch_id,itemId));
-    statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?,?)".replace("?,?,?,?,?)","?,?,?,?,?)")).bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
+    statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?)").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
    }
    await env.DB.batch(statements);
+   const stillAvailable=await env.DB.prepare("SELECT COUNT(*) AS cnt FROM inventory_movements WHERE order_id=? AND movement_type='consumption'").bind(order.id).first();
+   const remaining=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN movement_type='consumption' THEN -qty_delta WHEN movement_type='return' THEN -qty_delta ELSE 0 END),0) AS qty FROM inventory_movements WHERE order_id=?").bind(order.id).first();
+   await env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=?,updated_at=datetime('now') WHERE order_id=?").bind(Number(remaining?.qty||0)<=1e-8?"returned":"partial",order.id).run();
    return json({ok:true,returned:true});
   }
   const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(itemId).all();
