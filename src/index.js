@@ -324,10 +324,10 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
      const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(itemId).all();
      const available=(batches.results||[]).reduce((sum,b)=>sum+Number(b.qty_remaining),0);
      if(available+1e-8<left)return json({ok:false,error:"Недостаточно остатка: "+first.itemName+". Нужно "+totalNeeded+" "+first.unit+", доступно "+available+" "+first.unit+"."},409);
-     const used=[];
+     
      for(const batch of batches.results||[]){
       if(left<=1e-8)break;
-      const take=Math.min(left,Number(batch.qty_remaining));left-=take;totalCost+=take*Number(batch.unit_cost);used.push({take,cost:Number(batch.unit_cost)});
+      const take=Math.min(left,Number(batch.qty_remaining));left-=take;totalCost+=take*Number(batch.unit_cost);
       statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'consumption',?,?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,order.id,"Списание по заказу "+statusMatch[1]));
      }
      for(const p of parts){
