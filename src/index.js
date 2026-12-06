@@ -116,7 +116,8 @@ async function adminRoute(request,env,url){
   const where=clauses.length?" WHERE "+clauses.join(" AND "):"";
   const summary=await env.DB.prepare("SELECT COUNT(*) AS orders_count,SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed_count,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled_count,SUM(CASE WHEN status='completed' THEN total_amount ELSE 0 END) AS revenue,AVG(CASE WHEN status='completed' THEN total_amount END) AS average_order FROM orders"+where).bind(...params).first();
   const statuses=await env.DB.prepare("SELECT status,COUNT(*) AS count FROM orders"+where+" GROUP BY status").bind(...params).all();
-  const products=await env.DB.prepare("SELECT oi.product_name,SUM(oi.quantity) AS quantity,SUM(oi.line_total) AS revenue,COUNT(DISTINCT o.id) AS orders_count FROM order_items oi JOIN orders o ON o.id=oi.order_id"+where.replaceAll("created_at","o.created_at")+" AND o.status='completed' GROUP BY oi.product_name ORDER BY revenue DESC LIMIT 20").bind(...params).all();
+  const productWhere=clauses.length?" AND "+clauses.map(c=>c.replaceAll("created_at","o.created_at")).join(" AND "):"";
+  const products=await env.DB.prepare("SELECT oi.product_name,SUM(oi.quantity) AS quantity,SUM(oi.line_total) AS revenue,COUNT(DISTINCT o.id) AS orders_count FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.status='completed'"+productWhere+" GROUP BY oi.product_name ORDER BY revenue DESC LIMIT 20").bind(...params).all();
   const customers=await env.DB.prepare("SELECT customer_name,customer_phone,COUNT(*) AS orders_count,SUM(CASE WHEN status='completed' THEN total_amount ELSE 0 END) AS revenue,MAX(created_at) AS last_order FROM orders"+where+" GROUP BY customer_phone ORDER BY revenue DESC LIMIT 20").bind(...params).all();
   const daily=await env.DB.prepare("SELECT substr(created_at,1,10) AS day,COUNT(*) AS orders_count,SUM(CASE WHEN status='completed' THEN total_amount ELSE 0 END) AS revenue FROM orders"+where+" GROUP BY substr(created_at,1,10) ORDER BY day").bind(...params).all();
   const profit=await env.DB.prepare("SELECT COUNT(DISTINCT o.id) AS tracked_orders,SUM(o.total_amount) AS tracked_revenue,SUM(COALESCE(c.cost,0)+COALESCE(dc.packaging_cost,0)+COALESCE(dc.other_cost,0)) AS direct_cost FROM orders o LEFT JOIN (SELECT oi.order_id,SUM(oic.total_cost) AS cost FROM order_items oi JOIN order_item_costs oic ON oic.order_item_id=oi.id GROUP BY oi.order_id) c ON c.order_id=o.id LEFT JOIN order_direct_costs dc ON dc.order_id=o.id WHERE o.status='completed' AND EXISTS(SELECT 1 FROM inventory_order_deductions d WHERE d.order_id=o.id)"+(from?" AND date(o.created_at)>=date(?)":"")+(to?" AND date(o.created_at)<=date(?)":"")).bind(...params).first();
@@ -236,6 +237,35 @@ async function adminRoute(request,env,url){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const allowed=["new","accepted","in_progress","completed","cancelled"];if(!allowed.includes(body.status))return json({ok:false,error:"Недопустимый статус"},400);
   const order=await env.DB.prepare("SELECT id,status,assigned_employee_id FROM orders WHERE public_id=?").bind(statusMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  if(body.status==="in_progress"&&order.status!=="in_progress"){
+   const already=await env.DB.prepare("SELECT id FROM inventory_order_deductions WHERE order_id=?").bind(order.id).first();
+   if(!already){
+    const lines=await env.DB.prepare("SELECT id,product_name,quantity FROM order_items WHERE order_id=? ORDER BY id").bind(order.id).all();
+    const planned=[],missing=[];
+    for(const line of lines.results||[]){
+     const recipe=await env.DB.prepare("SELECT r.item_id,r.quantity_per_item,i.name AS item_name,i.unit FROM inventory_recipes r JOIN inventory_items i ON i.id=r.item_id WHERE r.product_name=? COLLATE NOCASE").bind(line.product_name).all();
+     if(!recipe.results?.length){missing.push(line.product_name);continue;}
+     for(const part of recipe.results)planned.push({lineId:line.id,productName:line.product_name,itemId:part.item_id,itemName:part.item_name,unit:part.unit,needed:Number(part.quantity_per_item)*Number(line.quantity)});
+    }
+    if(missing.length)return json({ok:false,error:"Нельзя перевести заказ в работу: не настроена рецептура для позиции(й): "+[...new Set(missing)].join(", ")+". Сначала добавьте состав в разделе «Склад»."},409);
+    const statements=[];
+    for(const p of planned){
+     let left=p.needed;
+     const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(p.itemId).all();
+     const available=(batches.results||[]).reduce((sum,b)=>sum+Number(b.qty_remaining),0);
+     if(available+1e-8<left)return json({ok:false,error:"Недостаточно остатка: "+p.itemName+". Нужно "+p.needed+" "+p.unit+", доступно "+available+" "+p.unit+"."},409);
+     for(const batch of batches.results||[]){
+      if(left<=1e-8)break;
+      const take=Math.min(left,Number(batch.qty_remaining));left-=take;
+      statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining-? WHERE id=? AND qty_remaining>=?").bind(take,batch.id,take));
+      statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'consumption',?,?,?,?)").bind(p.itemId,batch.id,-take,batch.unit_cost,order.id,"Списание по заказу "+statusMatch[1]));
+      statements.push(env.DB.prepare("INSERT INTO order_item_costs(order_item_id,inventory_item_id,quantity,unit_cost,total_cost) VALUES(?,?,?,?,?) ON CONFLICT(order_item_id,inventory_item_id) DO UPDATE SET quantity=excluded.quantity,unit_cost=excluded.unit_cost,total_cost=excluded.total_cost").bind(p.lineId,p.itemId,p.needed,Number(batch.unit_cost),Math.round(p.needed*Number(batch.unit_cost))));
+     }
+    }
+    statements.push(env.DB.prepare("INSERT INTO inventory_order_deductions(order_id,deduction_status) VALUES(?,'deducted')").bind(order.id));
+    if(statements.length)await env.DB.batch(statements);
+   }
+  }
   await env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(body.status,order.id).run();await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) VALUES (?,'status_changed',?)").bind(order.id,session.name+" изменил статус: "+order.status+" → "+body.status).run();return json({ok:true,updated:true});
  }
  return json({ok:false,error:"Not found"},404);
