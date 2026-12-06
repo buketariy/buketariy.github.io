@@ -366,6 +366,8 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
  if(deleteMatch&&request.method==="DELETE"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);if(role!=="owner")return json({ok:false,error:"Недостаточно прав для удаления"},403);
   const order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(deleteMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);
+  const inventoryLinked=await env.DB.prepare("SELECT 1 AS found FROM inventory_order_deductions WHERE order_id=? UNION ALL SELECT 1 AS found FROM inventory_movements WHERE order_id=? LIMIT 1").bind(order.id,order.id).first();
+  if(inventoryLinked)return json({ok:false,error:"Нельзя удалить заказ, по которому уже были складские операции. Оставьте его в истории для сохранения учёта остатков и себестоимости."},409);
   await env.DB.batch([env.DB.prepare("DELETE FROM order_items WHERE order_id=?").bind(order.id),env.DB.prepare("DELETE FROM order_events WHERE order_id=?").bind(order.id),env.DB.prepare("DELETE FROM orders WHERE id=?").bind(order.id)]);return json({ok:true,deleted:true});
  }
  const assignMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/assign$/);
