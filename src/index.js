@@ -573,30 +573,24 @@ export default {
         )
       ];
 
-      await env.DB.batch(statements);
-      const orderRow = await env.DB.prepare(
-        "SELECT id FROM orders WHERE public_id = ?"
-      ).bind(publicId).first();
-
-      if (!orderRow) {
-        return json({ ok: false, error: "Order could not be confirmed" }, 500);
+      for (const item of normalizedItems) {
+        statements.push(env.DB.prepare(`
+          INSERT INTO order_items (order_id, product_name, quantity, unit_price, line_total, source, price_confirmed)
+          SELECT id, ?, ?, ?, ?, ?, ? FROM orders WHERE public_id = ?
+        `).bind(item.productName, item.quantity, item.unitPrice, item.lineTotal, item.source, item.priceConfirmed ? 1 : 0, publicId));
       }
 
-      if (normalizedItems.length) {
-        const itemStatements = normalizedItems.map((item) =>
-          env.DB.prepare(`
-            INSERT INTO order_items (order_id, product_name, quantity, unit_price, line_total, source, price_confirmed)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-          `).bind(orderRow.id, item.productName, item.quantity, item.unitPrice, item.lineTotal, item.source, item.priceConfirmed ? 1 : 0)
-        );
-        await env.DB.batch(itemStatements);
-      }
-
-      await env.DB.prepare(`
+      statements.push(env.DB.prepare(`
         INSERT INTO order_events (order_id, event_type, description)
-        VALUES (?, 'created', 'Заявка сохранена через сайт')
-      `).bind(orderRow.id).run();
-      if(commentItems.length||parsedComment.needsReview){const description=commentItems.length?'Из комментария распознаны позиции: '+commentItems.map(x=>x.productName+' × '+x.quantity).join(', ')+'. Цены требуют подтверждения.':'Комментарий содержит возможный состав заказа, требуется ручная проверка.';await env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'comment_parsed',?)").bind(orderRow.id,description).run();}
+        SELECT id, 'created', 'Заявка сохранена через сайт' FROM orders WHERE public_id = ?
+      `).bind(publicId));
+
+      if(commentItems.length||parsedComment.needsReview){
+        const description=commentItems.length?'Из комментария распознаны позиции: '+commentItems.map(x=>x.productName+' × '+x.quantity).join(', ')+'. Цены требуют подтверждения.':'Комментарий содержит возможный состав заказа, требуется ручная проверка.';
+        statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) SELECT id,'comment_parsed',? FROM orders WHERE public_id=?").bind(description,publicId));
+      }
+
+      await env.DB.batch(statements);
 
       await notifyTelegramOrder(env, {
         publicId, customerName, customerPhone, recipientPhone, orderDescription,
@@ -606,6 +600,7 @@ export default {
 
       return json({ ok: true, publicId, saved: true }, 201);
     } catch (error) {
+      console.error("Order creation transaction failed", { message: String(error?.message || error).slice(0, 300) });
       return json({ ok: false, error: "Could not save order" }, 500);
     }
   }
