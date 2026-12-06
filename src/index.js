@@ -220,8 +220,8 @@ async function adminRoute(request,env,url){
     statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?)").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
    }
    await env.DB.batch(statements);
-   const remaining=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN movement_type='consumption' THEN -qty_delta WHEN movement_type='return' THEN -qty_delta ELSE 0 END),0) AS qty FROM inventory_movements WHERE order_id=?").bind(order.id).first();
-   await env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=?,updated_at=datetime('now') WHERE order_id=?").bind(Number(remaining?.qty||0)<=1e-8?"returned":"partial",order.id).run();
+   const remaining=await env.DB.prepare("SELECT COUNT(*) AS batches_with_balance FROM (SELECT batch_id FROM inventory_movements WHERE order_id=? AND batch_id IS NOT NULL AND movement_type IN ('consumption','return') GROUP BY batch_id HAVING SUM(CASE WHEN movement_type='consumption' THEN -qty_delta WHEN movement_type='return' THEN -qty_delta ELSE 0 END)>0.00000001)").bind(order.id).first();
+   await env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=?,updated_at=datetime('now') WHERE order_id=?").bind(Number(remaining?.batches_with_balance||0)===0?"returned":"partial",order.id).run();
    return json({ok:true,returned:true});
   }
   const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(itemId).all();
