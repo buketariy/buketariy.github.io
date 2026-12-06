@@ -553,6 +553,9 @@ export default {
     }
 
     const parsedComment=parseFlowerRequests(customerComment);
+    if(parsedComment.items.some(item=>item.quantity>1000)||normalizedItems.length+parsedComment.items.length>50){
+      return json({ok:false,error:"В заказе не должно быть больше 50 позиций, а количество одной позиции не должно превышать 1000. Уточните состав заказа."},400);
+    }
     const commentItems=parsedComment.items.map(item=>({...item,unitPrice:0,lineTotal:0,source:"comment",priceConfirmed:false}));
     normalizedItems.push(...commentItems);
     const commentParseStatus=parsedComment.needsReview?"manual_review":(commentItems.length?"parsed":"not_applicable");
