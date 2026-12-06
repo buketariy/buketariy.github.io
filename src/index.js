@@ -1,5 +1,39 @@
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff" } });
 const text = (value, max = 500) => typeof value === "string" ? value.trim().slice(0,max) : "";
+function parseFlowerRequests(comment) {
+ const flowers=[
+  {re:/роз(?:а|ы|у|е|ой)?/iu,name:"Роза",gender:"f"},{re:/тюльпан(?:ы|а|ов|у|е)?/iu,name:"Тюльпан",gender:"m"},
+  {re:/пион(?:ы|а|ов|у|е)?/iu,name:"Пион",gender:"m"},{re:/хризантем(?:а|ы|у|е|ой)?/iu,name:"Хризантема",gender:"f"},
+  {re:/гербер(?:а|ы|у|е)?/iu,name:"Гербера",gender:"f"},{re:/эустом(?:а|ы|у|е)?/iu,name:"Эустома",gender:"f"},
+  {re:/гвоздик(?:а|и|у|е)?/iu,name:"Гвоздика",gender:"f"},{re:/лил(?:ия|ии|ию|ией)/iu,name:"Лилия",gender:"f"},
+  {re:/гортенз(?:ия|ии|ию|ией)/iu,name:"Гортензия",gender:"f"},{re:/орхиде(?:я|и|ю|ей)/iu,name:"Орхидея",gender:"f"},
+  {re:/альстромери(?:я|и|ю|ей|й?)/iu,name:"Альстромерия",gender:"f"},{re:/гипсофил(?:а|ы|у|е|ой)?/iu,name:"Гипсофила",gender:"f"}
+ ];
+ const colors=[
+  {re:/красн\w*/iu,m:"красный",f:"красная"},{re:/бел\w*/iu,m:"белый",f:"белая"},{re:/розов\w*/iu,m:"розовый",f:"розовая"},
+  {re:/желт\w*/iu,m:"жёлтый",f:"жёлтая"},{re:/оранжев\w*/iu,m:"оранжевый",f:"оранжевая"},{re:/бордов\w*/iu,m:"бордовый",f:"бордовая"},
+  {re:/сиренев\w*/iu,m:"сиреневый",f:"сиреневая"},{re:/фиолетов\w*/iu,m:"фиолетовый",f:"фиолетовая"},{re:/персиков\w*/iu,m:"персиковый",f:"персиковая"},
+  {re:/кремов\w*/iu,m:"кремовый",f:"кремовая"},{re:/син\w*/iu,m:"синий",f:"синяя"},{re:/голуб\w*/iu,m:"голубой",f:"голубая"}
+ ];
+ const source=String(comment||"");
+ const re=/(\d{1,3})\s*(?:шт\.?|штук(?:и)?|стеб(?:ель|ля|лей))?\s*(?:(красн\w*|бел\w*|розов\w*|желт\w*|оранжев\w*|бордов\w*|сиренев\w*|фиолетов\w*|персиков\w*|кремов\w*|син\w*|голуб\w*)\s+)?(роз(?:а|ы|у|е|ой)?|тюльпан(?:ы|а|ов|у|е)?|пион(?:ы|а|ов|у|е)?|хризантем(?:а|ы|у|е|ой)?|гербер(?:а|ы|у|е)?|эустом(?:а|ы|у|е)?|гвоздик(?:а|и|у|е)?|лил(?:ия|ии|ию|ией)|гортенз(?:ия|ии|ию|ией)|орхиде(?:я|и|ю|ей)|альстромери(?:я|и|ю|ей|й?)|гипсофил(?:а|ы|у|е|ой)?)/giu;
+ const items=[],ranges=[];
+ for(const m of source.matchAll(re)){
+  const quantity=Number(m[1]);if(!Number.isInteger(quantity)||quantity<1||quantity>1000)continue;
+  const flower=flowers.find(x=>x.re.test(m[3]));if(!flower)continue;
+  const color=colors.find(x=>x.re.test(m[2]||""));
+  const productName=flower.name+(color?" "+(flower.gender==="m"?color.m:color.f):"");
+  const existing=items.find(x=>x.productName===productName);
+  if(existing)existing.quantity+=quantity;else items.push({productName,quantity});
+  ranges.push([m.index,m.index+m[0].length]);
+ }
+ const chars=Array.from(source);
+ for(const [start,end] of ranges)for(let i=start;i<end&&i<chars.length;i++)chars[i]=" ";
+ const rest=chars.join("");
+ const needsReview=/(?:\d{1,3}\s*(?:шт\.?|штук|стеб|роз|тюльпан|пион|хризантем|гербер|эустом|гвоздик|лил|гортенз|орхиде|альстромери|гипсофил|букет|корзин|шар)|упаков|лент|открытк|зелень|декор)/iu.test(rest);
+ return {items,needsReview};
+}
+
 async function notifyTelegramOrder(env, order) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
     console.error("Telegram notification skipped: missing configuration", {
@@ -269,6 +303,40 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   ]);
   return json({ok:true,added:true,lineTotal});
  }
+ const priceMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/items\/(\d+)$/);
+ if(priceMatch&&request.method==="PATCH"){
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const unitPrice=Number(body.unitPrice);
+  if(!Number.isSafeInteger(unitPrice)||unitPrice<1||unitPrice>10000000)return json({ok:false,error:"Укажите цену за единицу больше нуля"},400);
+  const order=await env.DB.prepare("SELECT id,status,assigned_employee_id FROM orders WHERE public_id=?").bind(priceMatch[1]).first();
+  if(!order)return json({ok:false,error:"Заказ не найден"},404);
+  if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  if(!["new","accepted"].includes(order.status))return json({ok:false,error:"Цена фиксируется до начала работы"},409);
+  const item=await env.DB.prepare("SELECT id,quantity,line_total,source,price_confirmed FROM order_items WHERE id=? AND order_id=?").bind(Number(priceMatch[2]),order.id).first();
+  if(!item||item.source!=="comment"||Number(item.price_confirmed)!==0)return json({ok:false,error:"Позиция не ожидает подтверждения цены"},404);
+  const lineTotal=Number(item.quantity)*unitPrice;
+  if(!Number.isSafeInteger(lineTotal)||lineTotal>100000000)return json({ok:false,error:"Сумма позиции слишком велика"},400);
+  await env.DB.batch([
+   env.DB.prepare("UPDATE order_items SET unit_price=?,line_total=?,price_confirmed=1 WHERE id=? AND order_id=?").bind(unitPrice,lineTotal,item.id,order.id),
+   env.DB.prepare("UPDATE orders SET total_amount=total_amount+?,updated_at=datetime('now') WHERE id=?").bind(lineTotal-Number(item.line_total||0),order.id),
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'price_confirmed',?)").bind(order.id,"Подтверждена цена позиции: "+item.quantity+" × "+unitPrice+" ₽ = "+lineTotal+" ₽")
+  ]);
+  return json({ok:true,confirmed:true,lineTotal});
+ }
+ const reviewMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/review-comment$/);
+ if(reviewMatch&&request.method==="PATCH"){
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  const order=await env.DB.prepare("SELECT id,status,assigned_employee_id,comment_parse_status FROM orders WHERE public_id=?").bind(reviewMatch[1]).first();
+  if(!order)return json({ok:false,error:"Заказ не найден"},404);
+  if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  if(!["new","accepted"].includes(order.status)||order.comment_parse_status!=="manual_review")return json({ok:false,error:"Ручная проверка сейчас недоступна"},409);
+  await env.DB.batch([
+   env.DB.prepare("UPDATE orders SET comment_parse_status='reviewed',updated_at=datetime('now') WHERE id=?").bind(order.id),
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'comment_reviewed',?)").bind(order.id,session.name+" отметил комментарий как проверенный")
+  ]);
+  return json({ok:true,reviewed:true});
+ }
  const contactMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/contacts$/);
  if(contactMatch&&request.method==="POST"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
@@ -296,7 +364,9 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
  if(statusMatch&&request.method==="PATCH"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const allowed=["new","accepted","in_progress","completed","cancelled"];if(!allowed.includes(body.status))return json({ok:false,error:"Недопустимый статус"},400);
-  const order=await env.DB.prepare("SELECT id,status,assigned_employee_id,order_description,total_amount FROM orders WHERE public_id=?").bind(statusMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  const order=await env.DB.prepare("SELECT id,status,assigned_employee_id,order_description,total_amount,comment_parse_status FROM orders WHERE public_id=?").bind(statusMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  if(body.status==="in_progress"&&order.comment_parse_status==="manual_review")return json({ok:false,error:"Сначала проверьте комментарий клиента."},409);
+  if(body.status==="in_progress"){const pending=await env.DB.prepare("SELECT product_name FROM order_items WHERE order_id=? AND price_confirmed=0 LIMIT 1").bind(order.id).first();if(pending)return json({ok:false,error:"Сначала подтвердите цену позиции: "+pending.product_name},409);}
   if(body.status==="in_progress"&&order.status!=="in_progress"){
    const already=await env.DB.prepare("SELECT id FROM inventory_order_deductions WHERE order_id=?").bind(order.id).first();
    if(!already){
@@ -462,9 +532,13 @@ export default {
           !validInteger(unitPrice) || !validInteger(lineTotal)) {
         return json({ ok: false, error: "Invalid order item" }, 400);
       }
-      normalizedItems.push({ productName, quantity, unitPrice, lineTotal });
+      normalizedItems.push({ productName, quantity, unitPrice, lineTotal, source:"catalog", priceConfirmed:true });
     }
 
+    const parsedComment=parseFlowerRequests(customerComment);
+    const commentItems=parsedComment.items.map(item=>({...item,unitPrice:0,lineTotal:0,source:"comment",priceConfirmed:false}));
+    normalizedItems.push(...commentItems);
+    const commentParseStatus=parsedComment.needsReview?"manual_review":(commentItems.length?"parsed":"not_applicable");
     const publicId = "BK-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
 
     try {
@@ -473,12 +547,12 @@ export default {
           INSERT INTO orders (
             public_id, customer_name, customer_phone, delivery_type,
             delivery_address, delivery_date, delivery_time, customer_comment,
-            order_description, channel, total_amount, recipient_phone
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            order_description, channel, total_amount, recipient_phone, comment_parse_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           publicId, customerName, customerPhone, text(body.deliveryType, 40) || "delivery",
           deliveryAddress, deliveryDate, deliveryTime, customerComment,
-          orderDescription, channel, totalAmount, recipientPhone
+          orderDescription, channel, totalAmount, recipientPhone, commentParseStatus
         )
       ];
 
@@ -494,9 +568,9 @@ export default {
       if (normalizedItems.length) {
         const itemStatements = normalizedItems.map((item) =>
           env.DB.prepare(`
-            INSERT INTO order_items (order_id, product_name, quantity, unit_price, line_total)
-            VALUES (?, ?, ?, ?, ?)
-          `).bind(orderRow.id, item.productName, item.quantity, item.unitPrice, item.lineTotal)
+            INSERT INTO order_items (order_id, product_name, quantity, unit_price, line_total, source, price_confirmed)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).bind(orderRow.id, item.productName, item.quantity, item.unitPrice, item.lineTotal, item.source, item.priceConfirmed ? 1 : 0)
         );
         await env.DB.batch(itemStatements);
       }
@@ -505,6 +579,7 @@ export default {
         INSERT INTO order_events (order_id, event_type, description)
         VALUES (?, 'created', 'Заявка сохранена через сайт')
       `).bind(orderRow.id).run();
+      if(commentItems.length||parsedComment.needsReview){const description=commentItems.length?'Из комментария распознаны позиции: '+commentItems.map(x=>x.productName+' × '+x.quantity).join(', ')+'. Цены требуют подтверждения.':'Комментарий содержит возможный состав заказа, требуется ручная проверка.';await env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'comment_parsed',?)").bind(orderRow.id,description).run();}
 
       await notifyTelegramOrder(env, {
         publicId, customerName, customerPhone, recipientPhone, orderDescription,
