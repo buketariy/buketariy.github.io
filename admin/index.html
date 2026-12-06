@@ -162,6 +162,15 @@ header{padding:8px 0 14px}
  </form>
  <div class="tablewrap"><table><thead><tr><th>Позиция заказа</th><th>Материал</th><th>Расход на 1</th></tr></thead><tbody id="recipeRows"></tbody></table></div>
  <h3>Остатки</h3><div class="tablewrap"><table><thead><tr><th>Позиция</th><th>Категория</th><th>Остаток</th><th>Стоимость остатка</th><th>Минимум</th></tr></thead><tbody id="inventoryRows"></tbody></table></div>
+ <h3>Движение склада за 30 дней</h3>
+ <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+  <div class="detail"><small class="muted">Закупки</small><b id="invPurchases">0 ₽</b></div>
+  <div class="detail"><small class="muted">Себестоимость заказов</small><b id="invConsumed">0 ₽</b></div>
+  <div class="detail"><small class="muted">Порча и списания</small><b id="invWriteoffs">0 ₽</b></div>
+  <div class="detail"><small class="muted">Возвращено на склад</small><b id="invReturned">0 ₽</b></div>
+ </div>
+ <div class="sub">Последние 100 складских операций. Закупки и списания показаны по стоимости партий; возвраты уменьшают фактическое потребление.</div>
+ <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Материал</th><th>Операция</th><th>Количество</th><th>Стоимость</th><th>Заказ / примечание</th></tr></thead><tbody id="inventoryMovementRows"></tbody></table></div>
  <p class="muted">Списание происходит при переводе заказа в статус «В работе». Для каждой позиции заказа заранее настройте рецептуру. Для индивидуального заказа без каталожных строк система использует описание заказа как название позиции — укажите это же название в рецептуре. Перед списанием проверяется достаточность остатков.</p>
 </div>
 </div>
@@ -201,6 +210,10 @@ async function loadInventory(){
   $('invAdjustmentItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
   const recipes=await api('/api/admin/inventory/recipes');
   $('recipeRows').innerHTML=(recipes.recipes||[]).map(r=>'<tr><td>'+esc(r.product_name)+'</td><td>'+esc(r.item_name)+'</td><td>'+esc(r.quantity_per_item)+' '+esc(r.unit)+'</td></tr>').join('')||'<tr><td colspan="3">Рецептуры пока не настроены</td></tr>';
+  const ledger=await api('/api/admin/inventory/movements'),sum=ledger.last30Days||{};
+  $('invPurchases').textContent=rub(sum.purchases_value);$('invConsumed').textContent=rub(sum.consumed_cost);$('invWriteoffs').textContent=rub(sum.writeoff_cost);$('invReturned').textContent=rub(sum.returned_value);
+  const movementNames={receipt:'Закупка',consumption:'В заказ',writeoff:'Списание',return:'Возврат',adjustment:'Корректировка'};
+  $('inventoryMovementRows').innerHTML=(ledger.movements||[]).map(m=>'<tr><td>'+esc(m.created_at)+'</td><td>'+esc(m.item_name)+'</td><td>'+esc(movementNames[m.movement_type]||m.movement_type)+'</td><td>'+Number(m.qty_delta||0)+' '+esc(m.unit)+'</td><td>'+rub(m.total_cost)+'</td><td>'+esc(m.order_public_id||m.note||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Операций пока нет</td></tr>';
   $('inventoryError').textContent='';
  }catch(e){$('inventoryError').textContent=e.message;}
 }
