@@ -352,7 +352,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   await env.DB.batch([
    env.DB.prepare("INSERT INTO order_items(order_id,product_name,quantity,unit_price,line_total,source,price_confirmed) VALUES(?,?,?,?,?,'admin',1)").bind(order.id,productName,quantity,unitPrice,lineTotal),
    env.DB.prepare("UPDATE orders SET total_amount=total_amount+?,updated_at=datetime('now') WHERE id=?").bind(lineTotal,order.id),
-   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'item_added',?)").bind(order.id,"Добавлена позиция: "+productName+" × "+quantity+" · "+lineTotal+" ₽")
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'item_added',?,'staff',?,?)").bind(order.id,"Добавлена позиция: "+productName+" × "+quantity+" · "+lineTotal+" ₽",session.employeeId,session.name)
   ]);
   return json({ok:true,added:true,lineTotal});
  }
@@ -373,7 +373,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   await env.DB.batch([
    env.DB.prepare("UPDATE order_items SET unit_price=?,line_total=?,price_confirmed=1 WHERE id=? AND order_id=?").bind(unitPrice,lineTotal,item.id,order.id),
    env.DB.prepare("UPDATE orders SET total_amount=total_amount+?,updated_at=datetime('now') WHERE id=?").bind(lineTotal-Number(item.line_total||0),order.id),
-   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'price_confirmed',?)").bind(order.id,"Подтверждена цена позиции: "+item.quantity+" × "+unitPrice+" ₽ = "+lineTotal+" ₽")
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'price_confirmed',?,'staff',?,?)").bind(order.id,"Подтверждена цена позиции: "+item.quantity+" × "+unitPrice+" ₽ = "+lineTotal+" ₽",session.employeeId,session.name)
   ]);
   return json({ok:true,confirmed:true,lineTotal});
  }
@@ -386,7 +386,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   if(!["new","accepted"].includes(order.status)||order.comment_parse_status!=="manual_review")return json({ok:false,error:"Ручная проверка сейчас недоступна"},409);
   await env.DB.batch([
    env.DB.prepare("UPDATE orders SET comment_parse_status='reviewed',updated_at=datetime('now') WHERE id=?").bind(order.id),
-   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'comment_reviewed',?)").bind(order.id,session.name+" отметил комментарий как проверенный")
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'comment_reviewed',?,'staff',?,?)").bind(order.id,session.name+" отметил комментарий как проверенный",session.employeeId,session.name)
   ]);
   return json({ok:true,reviewed:true});
  }
@@ -395,7 +395,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const type=text(body.contactType,30),note=text(body.note,2000);if(!["call","message","meeting","other"].includes(type)||!note)return json({ok:false,error:"Укажите тип контакта и результат общения"},400);
   const order=await env.DB.prepare("SELECT id,assigned_employee_id FROM orders WHERE public_id=?").bind(contactMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
-  const labels={call:"Звонок",message:"Сообщение",meeting:"Встреча",other:"Другое"};await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) VALUES (?,'contact',?)").bind(order.id,session.name+" · "+labels[type]+": "+note).run();return json({ok:true,saved:true});
+  const labels={call:"Звонок",message:"Сообщение",meeting:"Встреча",other:"Другое"};await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES (?,'contact',?,'staff',?,?)").bind(order.id,session.name+" · "+labels[type]+": "+note,session.employeeId,session.name).run();return json({ok:true,saved:true});
  }
  const deleteMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
  if(deleteMatch&&request.method==="DELETE"){
@@ -413,7 +413,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   const order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(assignMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);
   let name="";if(employeeId!==null){const employee=await env.DB.prepare("SELECT name,is_active FROM employees WHERE id=?").bind(employeeId).first();if(!employee||!employee.is_active)return json({ok:false,error:"Сотрудник не найден или отключён"},400);name=employee.name;}
   await env.DB.prepare("UPDATE orders SET assigned_employee_id=?,assigned_to=?,updated_at=datetime('now') WHERE id=?").bind(employeeId,name,order.id).run();
-  await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) VALUES (?,'assigned',?)").bind(order.id,name?"Ответственный назначен: "+name:"Ответственный снят").run();return json({ok:true,assignedTo:name,employeeId});
+  await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES (?,'assigned',?,'owner',NULL,?)").bind(order.id,name?"Ответственный назначен: "+name:"Ответственный снят",session.name).run();return json({ok:true,assignedTo:name,employeeId});
  }
  const statusMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/status$/);
  if(statusMatch&&request.method==="PATCH"){
