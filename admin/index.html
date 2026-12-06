@@ -168,6 +168,9 @@ header{padding:8px 0 14px}
    <div class="detail"><b>Партии старше 30 дней</b><div id="inventoryStaleBatches" class="sub">Загрузка…</div></div>
    <div class="detail"><b>Самые дорогие остатки</b><div id="inventoryTopValue" class="sub">Загрузка…</div></div>
   </div>
+  <h3>Динамика закупочных цен</h3>
+  <p class="sub">Сравнение последней закупочной цены с предыдущей по каждому материалу. История строится по фактическим поступлениям.</p>
+  <div class="tablewrap"><table><thead><tr><th>Материал</th><th>Последняя цена</th><th>Предыдущая</th><th>Изменение</th><th>Поступление</th><th>Поставщик</th></tr></thead><tbody id="inventoryPriceHistoryRows"></tbody></table></div>
  <h3>Движение склада за 30 дней</h3>
  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
   <div class="detail"><small class="muted">Закупки</small><b id="invPurchases">0 ₽</b></div>
@@ -216,6 +219,7 @@ async function loadInventory(){
   $('inventoryLowStock').innerHTML=(d.lowStock||[]).map(i=>'<div>'+esc(i.name)+': <b>'+Number(i.stock_qty)+' / '+Number(i.min_stock)+' '+esc(i.unit)+'</b></div>').join('')||'Критичных остатков нет';
   $('inventoryStaleBatches').innerHTML=(d.staleBatches||[]).map(b=>'<div>'+esc(b.item_name)+' · партия №'+Number(b.batch_id)+': '+Number(b.qty_remaining)+' '+esc(b.unit)+', '+Number(b.age_days)+' дн.</div>').join('')||'Старых партий нет';
   $('inventoryTopValue').innerHTML=(d.topValue||[]).map(i=>'<div>'+esc(i.name)+': <b>'+rub(i.stock_value)+'</b></div>').join('')||'Остатков пока нет';
+  $('inventoryPriceHistoryRows').innerHTML=(d.priceHistory||[]).map(p=>{const current=Number(p.unit_cost||0),previous=p.previous_unit_cost===null?null:Number(p.previous_unit_cost),delta=previous===null?null:current-previous,pct=previous===null||previous===0?null:delta/previous*100;const change=delta===null?'Нет предыдущей закупки':(delta>0?'+':'')+rub(delta)+' ('+(pct>0?'+':'')+pct.toFixed(1)+'%)';return '<tr><td>'+esc(p.item_name)+'</td><td><b>'+rub(current)+'</b></td><td>'+(previous===null?'—':rub(previous))+'</td><td>'+(delta===null?'—':(delta>0?'<b style="color:var(--danger)">':delta<0?'<b style="color:var(--success)">':'<b>')+esc(change)+'</b>')+'</td><td>'+esc(p.created_at)+' · '+Number(p.received_qty||0)+' '+esc(p.unit)+'</td><td>'+esc(p.supplier||'—')+'</td></tr>';}).join('')||'<tr><td colspan="6">Поступлений пока нет</td></tr>';
   $('invReceiptItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
   $('recipeItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
   $('invAdjustmentItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
