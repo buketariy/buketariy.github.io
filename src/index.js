@@ -205,7 +205,7 @@ async function adminRoute(request,env,url){
   const item=await env.DB.prepare("SELECT id FROM inventory_items WHERE id=? AND is_active=1").bind(itemId).first();if(!item)return json({ok:false,error:"Позиция склада не найдена"},404);
   await env.DB.batch([
    env.DB.prepare("INSERT INTO inventory_batches(item_id,qty_received,qty_remaining,unit_cost,supplier,note) VALUES(?,?,?,?,?,?)").bind(itemId,quantity,quantity,unitCost,supplier,note),
-   env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note) SELECT item_id,id,'receipt',qty_received,unit_cost,? FROM inventory_batches WHERE id=(SELECT MAX(id) FROM inventory_batches)").bind(note||("Поступление от "+(supplier||"поставщика")))
+   env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note) SELECT item_id,last_insert_rowid(),'receipt',qty_received,unit_cost,? FROM inventory_batches WHERE id=last_insert_rowid()").bind(note||("Поступление от "+(supplier||"поставщика")))
   ]);
   return json({ok:true,received:true});
  }
