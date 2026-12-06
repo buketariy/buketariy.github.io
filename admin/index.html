@@ -168,6 +168,8 @@ header{padding:8px 0 14px}
   <div class="detail"><small class="muted">Себестоимость заказов</small><b id="invConsumed">0 ₽</b></div>
   <div class="detail"><small class="muted">Порча и списания</small><b id="invWriteoffs">0 ₽</b></div>
   <div class="detail"><small class="muted">Возвращено на склад</small><b id="invReturned">0 ₽</b></div>
+   <div class="detail"><small class="muted">Расход на заказы за вычетом возвратов</small><b id="invNetConsumed">0 ₽</b></div>
+   <div class="detail"><small class="muted">Стоимость текущих остатков</small><b id="invStockValue">0 ₽</b></div>
  </div>
  <div class="sub">Последние 100 складских операций. Закупки и списания показаны по стоимости партий; возвраты уменьшают фактическое потребление.</div>
  <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Материал</th><th>Операция</th><th>Количество</th><th>Стоимость</th><th>Заказ / примечание</th></tr></thead><tbody id="inventoryMovementRows"></tbody></table></div>
@@ -211,7 +213,7 @@ async function loadInventory(){
   const recipes=await api('/api/admin/inventory/recipes');
   $('recipeRows').innerHTML=(recipes.recipes||[]).map(r=>'<tr><td>'+esc(r.product_name)+'</td><td>'+esc(r.item_name)+'</td><td>'+esc(r.quantity_per_item)+' '+esc(r.unit)+'</td></tr>').join('')||'<tr><td colspan="3">Рецептуры пока не настроены</td></tr>';
   const ledger=await api('/api/admin/inventory/movements'),sum=ledger.last30Days||{};
-  $('invPurchases').textContent=rub(sum.purchases_value);$('invConsumed').textContent=rub(sum.consumed_cost);$('invWriteoffs').textContent=rub(sum.writeoff_cost);$('invReturned').textContent=rub(sum.returned_value);
+  $('invPurchases').textContent=rub(sum.purchases_value);$('invConsumed').textContent=rub(sum.consumed_cost);$('invWriteoffs').textContent=rub(sum.writeoff_cost);$('invReturned').textContent=rub(sum.returned_value);$('invNetConsumed').textContent=rub(sum.net_consumed_cost);$('invStockValue').textContent=rub(sum.stock_value);
   const movementNames={receipt:'Закупка',consumption:'В заказ',writeoff:'Списание',return:'Возврат',adjustment:'Корректировка'};
   $('inventoryMovementRows').innerHTML=(ledger.movements||[]).map(m=>'<tr><td>'+esc(m.created_at)+'</td><td>'+esc(m.item_name)+(m.batch_id?'<small class="muted" style="display:block">Партия №'+esc(m.batch_id)+(m.supplier?' · '+esc(m.supplier):'')+'</small>':'')+'</td><td>'+esc(movementNames[m.movement_type]||m.movement_type)+'</td><td>'+Number(m.qty_delta||0)+' '+esc(m.unit)+'</td><td>'+rub(m.total_cost)+'</td><td>'+esc(m.order_public_id||m.note||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Операций пока нет</td></tr>';
   $('inventoryError').textContent='';
