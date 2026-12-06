@@ -315,7 +315,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   const deducted=await env.DB.prepare("SELECT id FROM inventory_order_deductions WHERE order_id=?").bind(order.id).first();
   if(deducted)return json({ok:false,error:"По заказу уже списаны материалы. Состав менять нельзя."},409);
   await env.DB.batch([
-   env.DB.prepare("INSERT INTO order_items(order_id,product_name,quantity,unit_price,line_total) VALUES(?,?,?,?,?)").bind(order.id,productName,quantity,unitPrice,lineTotal),
+   env.DB.prepare("INSERT INTO order_items(order_id,product_name,quantity,unit_price,line_total,source,price_confirmed) VALUES(?,?,?,?,?,'admin',1)").bind(order.id,productName,quantity,unitPrice,lineTotal),
    env.DB.prepare("UPDATE orders SET total_amount=total_amount+?,updated_at=datetime('now') WHERE id=?").bind(lineTotal,order.id),
    env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'item_added',?)").bind(order.id,"Добавлена позиция: "+productName+" × "+quantity+" · "+lineTotal+" ₽")
   ]);
