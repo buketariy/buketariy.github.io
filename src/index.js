@@ -180,8 +180,11 @@ async function adminRoute(request,env,url){
  }
  if(url.pathname==="/api/admin/inventory"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Склад доступен только главному администратору"},403);
-  const rows=await env.DB.prepare("SELECT i.*,COALESCE(SUM(b.qty_remaining),0) AS stock_qty,COALESCE(SUM(b.qty_remaining*b.unit_cost),0) AS stock_value FROM inventory_items i LEFT JOIN inventory_batches b ON b.item_id=i.id GROUP BY i.id ORDER BY i.category,i.name").all();
-  return json({ok:true,items:rows.results||[]});
+  const rows=await env.DB.prepare("SELECT i.*,COALESCE(SUM(b.qty_remaining),0) AS stock_qty,COALESCE(SUM(b.qty_remaining*b.unit_cost),0) AS stock_value,MIN(CASE WHEN b.qty_remaining>0 THEN b.received_at END) AS oldest_batch_at FROM inventory_items i LEFT JOIN inventory_batches b ON b.item_id=i.id GROUP BY i.id ORDER BY i.category,i.name").all();
+  const lowStock=await env.DB.prepare("SELECT i.id,i.name,i.unit,i.min_stock,COALESCE(SUM(b.qty_remaining),0) AS stock_qty FROM inventory_items i LEFT JOIN inventory_batches b ON b.item_id=i.id WHERE i.is_active=1 AND i.min_stock>0 GROUP BY i.id HAVING COALESCE(SUM(b.qty_remaining),0)<=i.min_stock ORDER BY (i.min_stock-COALESCE(SUM(b.qty_remaining),0)) DESC,i.name").all();
+  const staleBatches=await env.DB.prepare("SELECT b.id AS batch_id,b.item_id,i.name AS item_name,i.unit,b.qty_remaining,b.unit_cost,b.supplier,b.received_at,CAST(julianday('now')-julianday(b.received_at) AS INTEGER) AS age_days FROM inventory_batches b JOIN inventory_items i ON i.id=b.item_id WHERE b.qty_remaining>0 AND b.received_at<=datetime('now','-30 days') ORDER BY b.received_at,b.id LIMIT 50").all();
+  const topValue=await env.DB.prepare("SELECT i.id,i.name,i.unit,COALESCE(SUM(b.qty_remaining*b.unit_cost),0) AS stock_value,COALESCE(SUM(b.qty_remaining),0) AS stock_qty FROM inventory_items i JOIN inventory_batches b ON b.item_id=i.id WHERE i.is_active=1 AND b.qty_remaining>0 GROUP BY i.id ORDER BY stock_value DESC LIMIT 10").all();
+  return json({ok:true,items:rows.results||[],lowStock:lowStock.results||[],staleBatches:staleBatches.results||[],topValue:topValue.results||[]});
  }
  if(url.pathname==="/api/admin/inventory/movements"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
