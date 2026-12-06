@@ -183,6 +183,12 @@ async function adminRoute(request,env,url){
   const rows=await env.DB.prepare("SELECT i.*,COALESCE(SUM(b.qty_remaining),0) AS stock_qty,COALESCE(SUM(b.qty_remaining*b.unit_cost),0) AS stock_value FROM inventory_items i LEFT JOIN inventory_batches b ON b.item_id=i.id GROUP BY i.id ORDER BY i.category,i.name").all();
   return json({ok:true,items:rows.results||[]});
  }
+ if(url.pathname==="/api/admin/inventory/movements"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  const rows=await env.DB.prepare("SELECT m.id,m.movement_type,m.qty_delta,m.unit_cost,ABS(m.qty_delta*m.unit_cost) AS total_cost,m.note,m.created_at,i.name AS item_name,i.unit,o.public_id AS order_public_id FROM inventory_movements m JOIN inventory_items i ON i.id=m.item_id LEFT JOIN orders o ON o.id=m.order_id ORDER BY m.id DESC LIMIT 100").all();
+  const summary=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN movement_type='receipt' THEN qty_delta*unit_cost ELSE 0 END),0) AS purchases_value,COALESCE(SUM(CASE WHEN movement_type='consumption' THEN -qty_delta*unit_cost ELSE 0 END),0) AS consumed_cost,COALESCE(SUM(CASE WHEN movement_type='writeoff' THEN -qty_delta*unit_cost ELSE 0 END),0) AS writeoff_cost,COALESCE(SUM(CASE WHEN movement_type='return' THEN qty_delta*unit_cost ELSE 0 END),0) AS returned_value FROM inventory_movements WHERE created_at>=datetime('now','-30 days')").first();
+  return json({ok:true,movements:rows.results||[],last30Days:summary||{}});
+ }
  if(url.pathname==="/api/admin/inventory/items"&&request.method==="POST"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
