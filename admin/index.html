@@ -162,6 +162,12 @@ header{padding:8px 0 14px}
  </form>
  <div class="tablewrap"><table><thead><tr><th>Позиция заказа</th><th>Материал</th><th>Расход на 1</th></tr></thead><tbody id="recipeRows"></tbody></table></div>
  <h3>Остатки</h3><div class="tablewrap"><table><thead><tr><th>Позиция</th><th>Категория</th><th>Остаток</th><th>Стоимость остатка</th><th>Минимум</th></tr></thead><tbody id="inventoryRows"></tbody></table></div>
+  <h3>Контроль запасов</h3>
+  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
+   <div class="detail"><b>Нужно пополнить</b><div id="inventoryLowStock" class="sub">Загрузка…</div></div>
+   <div class="detail"><b>Партии старше 30 дней</b><div id="inventoryStaleBatches" class="sub">Загрузка…</div></div>
+   <div class="detail"><b>Самые дорогие остатки</b><div id="inventoryTopValue" class="sub">Загрузка…</div></div>
+  </div>
  <h3>Движение склада за 30 дней</h3>
  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
   <div class="detail"><small class="muted">Закупки</small><b id="invPurchases">0 ₽</b></div>
@@ -206,7 +212,10 @@ async function loadInventory(){
  $('inventoryError').textContent='Загружаем…';
  try{
   const d=await api('/api/admin/inventory');const items=d.items||[];
-  $('inventoryRows').innerHTML=items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+esc(i.category)+'</td><td>'+Number(i.stock_qty||0)+' '+esc(i.unit)+'</td><td>'+rub(i.stock_value)+'</td><td>'+Number(i.min_stock||0)+' '+esc(i.unit)+'</td></tr>').join('')||'<tr><td colspan="5">Склад пока пуст</td></tr>';
+  $('inventoryRows').innerHTML=items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+esc(i.category)+'</td><td>'+Number(i.stock_qty||0)+' '+esc(i.unit)+(Number(i.min_stock||0)>0&&Number(i.stock_qty||0)<=Number(i.min_stock||0)?' <b style="color:var(--danger)">· Мало</b>':'')+'</td><td>'+rub(i.stock_value)+'</td><td>'+Number(i.min_stock||0)+' '+esc(i.unit)+'</td></tr>').join('')||'<tr><td colspan="5">Склад пока пуст</td></tr>';
+  $('inventoryLowStock').innerHTML=(d.lowStock||[]).map(i=>'<div>'+esc(i.name)+': <b>'+Number(i.stock_qty)+' / '+Number(i.min_stock)+' '+esc(i.unit)+'</b></div>').join('')||'Критичных остатков нет';
+  $('inventoryStaleBatches').innerHTML=(d.staleBatches||[]).map(b=>'<div>'+esc(b.item_name)+' · партия №'+Number(b.batch_id)+': '+Number(b.qty_remaining)+' '+esc(b.unit)+', '+Number(b.age_days)+' дн.</div>').join('')||'Старых партий нет';
+  $('inventoryTopValue').innerHTML=(d.topValue||[]).map(i=>'<div>'+esc(i.name)+': <b>'+rub(i.stock_value)+'</b></div>').join('')||'Остатков пока нет';
   $('invReceiptItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
   $('recipeItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
   $('invAdjustmentItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
