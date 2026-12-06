@@ -1,36 +1,49 @@
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store", "x-content-type-options":"nosniff" } });
 const text = (value, max = 500) => typeof value === "string" ? value.trim().slice(0,max) : "";
 function parseFlowerRequests(comment) {
- const flowers=[
-  {re:/роз(?:а|ы|у|е|ой)?/iu,name:"Роза",gender:"f"},{re:/тюльпан(?:ы|а|ов|у|е)?/iu,name:"Тюльпан",gender:"m"},
-  {re:/пион(?:ы|а|ов|у|е)?/iu,name:"Пион",gender:"m"},{re:/хризантем(?:а|ы|у|е|ой)?/iu,name:"Хризантема",gender:"f"},
-  {re:/гербер(?:а|ы|у|е)?/iu,name:"Гербера",gender:"f"},{re:/эустом(?:а|ы|у|е)?/iu,name:"Эустома",gender:"f"},
-  {re:/гвоздик(?:а|и|у|е)?/iu,name:"Гвоздика",gender:"f"},{re:/лил(?:ия|ии|ию|ией)/iu,name:"Лилия",gender:"f"},
-  {re:/гортенз(?:ия|ии|ию|ией)/iu,name:"Гортензия",gender:"f"},{re:/орхиде(?:я|и|ю|ей)/iu,name:"Орхидея",gender:"f"},
-  {re:/альстромери(?:я|и|ю|ей|й?)/iu,name:"Альстромерия",gender:"f"},{re:/гипсофил(?:а|ы|у|е|ой)?/iu,name:"Гипсофила",gender:"f"}
+ const flowerTypes=[
+  ["роз","Роза","f"],["тюльпан","Тюльпан","m"],["пион","Пион","m"],
+  ["хризантем","Хризантема","f"],["гербер","Гербера","f"],["эустом","Эустома","f"],
+  ["гвоздик","Гвоздика","f"],["лил","Лилия","f"],["гортенз","Гортензия","f"],
+  ["орхиде","Орхидея","f"],["альстромери","Альстромерия","f"],["гипсофил","Гипсофила","f"]
  ];
- const colors=[
-  {re:/красн[а-яё]*/iu,m:"красный",f:"красная"},{re:/бел[а-яё]*/iu,m:"белый",f:"белая"},{re:/розов[а-яё]*/iu,m:"розовый",f:"розовая"},
-  {re:/желт[а-яё]*/iu,m:"жёлтый",f:"жёлтая"},{re:/оранжев[а-яё]*/iu,m:"оранжевый",f:"оранжевая"},{re:/бордов[а-яё]*/iu,m:"бордовый",f:"бордовая"},
-  {re:/сиренев[а-яё]*/iu,m:"сиреневый",f:"сиреневая"},{re:/фиолетов[а-яё]*/iu,m:"фиолетовый",f:"фиолетовая"},{re:/персиков[а-яё]*/iu,m:"персиковый",f:"персиковая"},
-  {re:/кремов[а-яё]*/iu,m:"кремовый",f:"кремовая"},{re:/син[а-яё]*/iu,m:"синий",f:"синяя"},{re:/голуб[а-яё]*/iu,m:"голубой",f:"голубая"}
+ const colorTypes=[
+  ["красн","красный","красная"],["бел","белый","белая"],["розов","розовый","розовая"],
+  ["желт","жёлтый","жёлтая"],["оранжев","оранжевый","оранжевая"],["бордов","бордовый","бордовая"],
+  ["сиренев","сиреневый","сиреневая"],["фиолетов","фиолетовый","фиолетовая"],
+  ["персиков","персиковый","персиковая"],["кремов","кремовый","кремовая"],
+  ["син","синий","синяя"],["голуб","голубой","голубая"]
  ];
- const source=String(comment||"");
- const re=/(\d{1,3})\s*(?:шт\.?|штук(?:и)?|стеб(?:ель|ля|лей))?\s*(?:(красн[а-яё]*|бел[а-яё]*|розов[а-яё]*|желт[а-яё]*|оранжев[а-яё]*|бордов[а-яё]*|сиренев[а-яё]*|фиолетов[а-яё]*|персиков[а-яё]*|кремов[а-яё]*|син[а-яё]*|голуб[а-яё]*)\s+)?(роз(?:а|ы|у|е|ой)?|тюльпан(?:ы|а|ов|у|е)?|пион(?:ы|а|ов|у|е)?|хризантем(?:а|ы|у|е|ой)?|гербер(?:а|ы|у|е)?|эустом(?:а|ы|у|е)?|гвоздик(?:а|и|у|е)?|лил(?:ия|ии|ию|ией)|гортенз(?:ия|ии|ию|ией)|орхиде(?:я|и|ю|ей)|альстромери(?:я|и|ю|ей|й?)|гипсофил(?:а|ы|у|е|ой)?)(?:\s+(красн\[а-яё]*|бел\[а-яё]*|розов\[а-яё]*|желт\[а-яё]*|оранжев\[а-яё]*|бордов\[а-яё]*|сиренев\[а-яё]*|фиолетов\[а-яё]*|персиков\[а-яё]*|кремов\[а-яё]*|син\[а-яё]*|голуб\[а-яё]*))?/giu;
+ const words=Array.from(String(comment||"").matchAll(/[0-9]+|[а-яё]+/giu));
  const items=[],ranges=[];
- for(const m of source.matchAll(re)){
-  const quantity=Number(m[1]);if(!Number.isInteger(quantity)||quantity<1||quantity>1000)continue;
-  const flower=flowers.find(x=>x.re.test(m[3]));if(!flower)continue;
-  const color=colors.find(x=>x.re.test(m[2]||m[4]||""));
-  const productName=flower.name+(color?" "+(flower.gender==="m"?color.m:color.f):"");
-  const existing=items.find(x=>x.productName===productName);
-  if(existing)existing.quantity+=quantity;else items.push({productName,quantity});
-  ranges.push([m.index,m.index+m[0].length]);
+ const flowerFor=w=>flowerTypes.find(x=>w.startsWith(x[0]));
+ const colorFor=w=>colorTypes.find(x=>w.startsWith(x[0]));
+ const units=new Set(["шт","штук","штуки","стебель","стебля","стеблей"]);
+ for(let i=0;i<words.length;i++){
+  if(!/^[0-9]+$/.test(words[i][0]))continue;
+  const quantity=Number(words[i][0]);
+  if(!Number.isInteger(quantity)||quantity<1||quantity>1000)continue;
+  let j=i+1;if(words[j]&&units.has(words[j][0]))j++;
+  if(!words[j])continue;
+  let color=colorFor(words[j][0]),flower=null,flowerToken=null;
+  if(color){
+   j++;if(words[j]){flower=flowerFor(words[j][0]);flowerToken=words[j];}
+  }else{
+   flower=flowerFor(words[j][0]);flowerToken=words[j];
+   if(flower&&words[j+1])color=colorFor(words[j+1][0]);
+  }
+  if(!flower)continue;
+  const name=flower[1]+(color?" "+(flower[2]==="m"?color[1]:color[2]):"");
+  const existing=items.find(x=>x.productName===name);
+  if(existing)existing.quantity+=quantity;else items.push({productName:name,quantity});
+  const first=words[i],last=color&&flowerToken&&words.indexOf(flowerToken)>=0&&words.indexOf(flowerToken)>j?flowerToken:(color&&flowerToken?flowerToken:words[j]);
+  const endWord=color&&words[j+1]&&colorFor(words[j+1][0])?words[j+1]:flowerToken;
+  ranges.push([first.index,(endWord||flowerToken||words[j]).index+((endWord||flowerToken||words[j])[0].length)]);
  }
- const chars=Array.from(source);
- for(const [start,end] of ranges)for(let i=start;i<end&&i<chars.length;i++)chars[i]=" ";
+ const chars=Array.from(String(comment||""));
+ for(const [a,b] of ranges)for(let k=a;k<b&&k<chars.length;k++)chars[k]=" ";
  const rest=chars.join("");
- const needsReview=/\d|(?:шт\.?|штук|стеб|роз|тюльпан|пион|хризантем|гербер|эустом|гвоздик|лил|гортенз|орхиде|альстромери|гипсофил|красн|бел|розов|желт|оранжев|бордов|сиренев|фиолетов|персиков|кремов|син|голуб|упаков|лент|открытк|зелень|декор)/iu.test(rest);
+ const needsReview=/[0-9]+|упаков|лент|открытк|зелень|декор|шар|корзин/iu.test(rest);
  return {items,needsReview};
 }
 
