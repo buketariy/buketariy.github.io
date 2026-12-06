@@ -160,8 +160,9 @@ async function adminRoute(request,env,url){
   if(type==="return"){
    const orderPublicId=text(body.orderPublicId,40);
    if(!orderPublicId)return json({ok:false,error:"Укажите номер заказа, по которому возвращаете материал"},400);
-   const order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(orderPublicId).first();
+   const order=await env.DB.prepare("SELECT id,status FROM orders WHERE public_id=?").bind(orderPublicId).first();
    if(!order)return json({ok:false,error:"Заказ не найден"},404);
+   if(order.status!=="cancelled")return json({ok:false,error:"Возвращать материалы можно только по отменённому заказу"},409);
    const consumed=await env.DB.prepare("SELECT batch_id,MAX(unit_cost) AS unit_cost,SUM(CASE WHEN movement_type='consumption' THEN -qty_delta WHEN movement_type='return' THEN -qty_delta ELSE 0 END) AS available_qty,MIN(id) AS first_movement FROM inventory_movements WHERE order_id=? AND item_id=? AND batch_id IS NOT NULL AND movement_type IN ('consumption','return') GROUP BY batch_id HAVING available_qty>0 ORDER BY first_movement").bind(order.id,itemId).all();
    const canReturn=(consumed.results||[]).reduce((sum,row)=>sum+Number(row.available_qty),0);
    if(canReturn+1e-8<quantity)return json({ok:false,error:"По этому заказу можно вернуть максимум "+canReturn+" единиц выбранного материала"},409);
