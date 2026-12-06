@@ -75,3 +75,16 @@ CREATE INDEX IF NOT EXISTS idx_inventory_batches_item_fifo ON inventory_batches(
 CREATE INDEX IF NOT EXISTS idx_inventory_movements_item_date ON inventory_movements(item_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_inventory_movements_order ON inventory_movements(order_id);
 CREATE INDEX IF NOT EXISTS idx_inventory_recipes_product ON inventory_recipes(product_name);
+
+-- Database-level guard: even concurrent requests cannot return more than
+-- the quantity consumed from the same batch for the same order.
+CREATE TRIGGER IF NOT EXISTS trg_inventory_return_limit
+BEFORE INSERT ON inventory_movements
+WHEN NEW.movement_type='return' AND NEW.order_id IS NOT NULL AND NEW.batch_id IS NOT NULL
+BEGIN
+  SELECT CASE WHEN NEW.qty_delta > (
+    COALESCE((SELECT SUM(-qty_delta) FROM inventory_movements WHERE order_id=NEW.order_id AND batch_id=NEW.batch_id AND movement_type='consumption'),0)
+    - COALESCE((SELECT SUM(qty_delta) FROM inventory_movements WHERE order_id=NEW.order_id AND batch_id=NEW.batch_id AND movement_type='return'),0)
+  ) + 0.0000001
+  THEN RAISE(ABORT, 'Return quantity exceeds consumed quantity for this order and batch') END;
+END;
