@@ -109,7 +109,7 @@ async function adminRoute(request,env,url){
  if(url.pathname==="/api/admin/analytics"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Аналитика доступна только главному администратору"},403);
   const from=text(url.searchParams.get("from"),10),to=text(url.searchParams.get("to"),10);
-  if((from&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(from))||(to&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)))return json({ok:false,error:"Некорректный период"},400);
+  if((from&&!/^\d{4}-\d{2}-\d{2}$/.test(from))||(to&&!/^\d{4}-\d{2}-\d{2}$/.test(to)))return json({ok:false,error:"Некорректный период"},400);
   const clauses=[],params=[];
   if(from){clauses.push("date(created_at)>=date(?)");params.push(from);}
   if(to){clauses.push("date(created_at)<=date(?)");params.push(to);}
