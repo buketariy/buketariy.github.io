@@ -132,6 +132,9 @@ header{padding:8px 0 14px}
   <div class="detail"><b>Лидеры по валовой марже</b><div class="sub">Доля прибыли в выручке</div><div id="anTopMargin" class="sub">—</div></div>
  </div>
  <p class="muted">Рейтинг по марже показывает долю прибыли, а не объём заработка. Сравнивай его с количеством продаж и суммой валовой прибыли.</p>
+ <h3>ABC-анализ ассортимента по валовой прибыли</h3>
+ <div class="sub">A — первые 80% положительной валовой прибыли; B — следующие 15%; C — оставшиеся 5%. Товары с нулевой или отрицательной прибылью выделяются отдельно. Анализ учитывает только позиции с подтверждённой себестоимостью.</div>
+ <div class="tablewrap"><table><thead><tr><th>Группа</th><th>Позиция</th><th>Валовая прибыль</th><th>Доля прибыли</th><th>Накопительная доля</th><th>Продано</th></tr></thead><tbody id="anAbcRows"></tbody></table></div>
 </div>
 <div id="inventoryPanel" class="panel hidden">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Склад</h2><div class="sub">Цветы, упаковка и расходные материалы</div></div><button id="inventoryRefresh" class="btn secondary">Обновить</button></div>
@@ -220,6 +223,10 @@ async function loadAnalytics(){
   const rankedMargin=[...(d.productProfit||[])].filter(p=>Number(p.revenue||0)>0).sort((x,y)=>Number(y.gross_margin||0)-Number(x.gross_margin||0)).slice(0,5);
   $('anTopProfit').innerHTML=rankedProfit.map((p,i)=>'<div style="margin:5px 0">'+(i+1)+'. '+esc(p.product_name)+' — <b>'+rub(p.gross_profit)+'</b> <span class="muted">· '+Number(p.orders_count||0)+' заказов</span></div>').join('')||'Пока нет данных';
   $('anTopMargin').innerHTML=rankedMargin.map((p,i)=>'<div style="margin:5px 0">'+(i+1)+'. '+esc(p.product_name)+' — <b>'+Number(p.gross_margin||0).toFixed(1)+'%</b> <span class="muted">· '+rub(p.gross_profit)+'</span></div>').join('')||'Пока нет данных';
+  const abcProducts=[...(d.productProfit||[])].sort((x,y)=>Number(y.gross_profit||0)-Number(x.gross_profit||0));
+  const positiveTotal=abcProducts.reduce((sum,p)=>sum+Math.max(0,Number(p.gross_profit||0)),0);
+  let cumulative=0;
+  $('anAbcRows').innerHTML=abcProducts.map(p=>{const profit=Number(p.gross_profit||0),share=positiveTotal>0&&profit>0?profit/positiveTotal*100:0;cumulative+=share;const group=profit<=0?'Убыточный / нулевой':cumulative<=80?'A':cumulative-share<80?'A':cumulative<=95?'B':'C';return '<tr><td><b>'+group+'</b></td><td>'+esc(p.product_name)+'</td><td>'+rub(profit)+'</td><td>'+share.toFixed(1)+'%</td><td>'+cumulative.toFixed(1)+'%</td><td>'+Number(p.quantity||0)+'</td></tr>';}).join('')||'<tr><td colspan="6">Недостаточно данных для ABC-анализа</td></tr>';
   $('anUntrackedCompleted').textContent=d.untrackedCompletedOrders??0;const profit=d.profit||{};$('anTrackedOrders').textContent=profit.tracked_orders??0;$('anTrackedRevenue').textContent=rub(profit.tracked_revenue);$('anDirectCost').textContent=rub(profit.direct_cost);$('anGrossProfit').textContent=rub(profit.gross_profit);$('anGrossMargin').textContent=(profit.gross_margin??0)+'%';
   $('analyticsError').textContent='';
  }catch(e){$('analyticsError').textContent=e.message;}
