@@ -189,7 +189,7 @@ main>h2:not(#catalog){margin-top:clamp(52px,6vw,72px)}
 <button class="btn" type="submit">Отправить заявку</button>
 <small class="note">После отправки заявка автоматически поступит в нашу систему и рабочий Telegram. Мы свяжемся с вами для подтверждения заказа.</small>
 </form>
-<div class="box" id="done" hidden><b style="font:400 22px Georgia,serif" id="dtt"></b><p class="note" id="dn" style="margin:6px 0 12px"></p><div class="btns" id="db"></div></div>
+<div class="ov c" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtt"><div class="pn done-modal"><div class="dh"><b id="dtt">Заказ принят!</b><button class="x" id="doneClose" type="button" aria-label="Закрыть">✕</button></div><div style="text-align:center;padding:18px 4px 8px"><div style="font-size:42px;line-height:1.2;margin-bottom:12px" aria-hidden="true">🌷</div><p class="note" id="dn" style="margin:0 0 20px">Заявка сохранена. Мы уже получили её в рабочую систему и Telegram и свяжемся с вами для подтверждения заказа.</p><button class="btn full" id="doneOk" type="button">Отлично</button></div></div></div>
 <h2 id="contacts">Контакты</h2>
 <div class="box"><p style="margin:0">Телефон: <a href="tel:+79948872926" style="color:inherit">+7 (994) 887-29-26</a><br>Доставка по Томску</p></div>
 <p class="seo" id="about" style="margin-top:28px">Букетарий — сервис доставки цветов в Томске. В каталоге собраны букеты из роз, гортензий и хризантем. Если не нашли подходящий вариант, оставьте заявку, и мы соберём букет под ваш повод.</p>
@@ -261,6 +261,9 @@ function sv(d){try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}}
 function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
+$('doneClose').addEventListener('click',function(){$('done').hidden=true;});
+$('doneOk').addEventListener('click',function(){$('done').hidden=true;});
+$('done').addEventListener('click',function(e){if(e.target===$('done'))$('done').hidden=true;});
 var phoneInput=$('phone');
 var recipientPhoneInput=$('recipientPhone');
 function phoneDigits(value){
