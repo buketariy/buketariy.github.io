@@ -105,6 +105,62 @@ async function adminRoute(request,env,url){
   }
  }
  if(url.pathname==="/api/admin/me"&&request.method==="GET")return json({ok:true,role,canDelete:role==="owner",employeeName:session.name,onDuty:session.onDuty});
+
+ if(url.pathname==="/api/admin/analytics"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Аналитика доступна только главному администратору"},403);
+  const from=text(url.searchParams.get("from"),10),to=text(url.searchParams.get("to"),10);
+  if((from&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(from))||(to&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)))return json({ok:false,error:"Некорректный период"},400);
+  const clauses=[],params=[];
+  if(from){clauses.push("date(created_at)>=date(?)");params.push(from);}
+  if(to){clauses.push("date(created_at)<=date(?)");params.push(to);}
+  const where=clauses.length?" WHERE "+clauses.join(" AND "):"";
+  const summary=await env.DB.prepare("SELECT COUNT(*) AS orders_count,SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed_count,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled_count,SUM(CASE WHEN status='completed' THEN total_amount ELSE 0 END) AS revenue,AVG(CASE WHEN status='completed' THEN total_amount END) AS average_order FROM orders"+where).bind(...params).first();
+  const statuses=await env.DB.prepare("SELECT status,COUNT(*) AS count FROM orders"+where+" GROUP BY status").bind(...params).all();
+  const products=await env.DB.prepare("SELECT oi.product_name,SUM(oi.quantity) AS quantity,SUM(oi.line_total) AS revenue,COUNT(DISTINCT o.id) AS orders_count FROM order_items oi JOIN orders o ON o.id=oi.order_id"+where.replaceAll("created_at","o.created_at")+" AND o.status='completed' GROUP BY oi.product_name ORDER BY revenue DESC LIMIT 20").bind(...params).all();
+  const customers=await env.DB.prepare("SELECT customer_name,customer_phone,COUNT(*) AS orders_count,SUM(CASE WHEN status='completed' THEN total_amount ELSE 0 END) AS revenue,MAX(created_at) AS last_order FROM orders"+where+" GROUP BY customer_phone ORDER BY revenue DESC LIMIT 20").bind(...params).all();
+  const daily=await env.DB.prepare("SELECT substr(created_at,1,10) AS day,COUNT(*) AS orders_count,SUM(CASE WHEN status='completed' THEN total_amount ELSE 0 END) AS revenue FROM orders"+where+" GROUP BY substr(created_at,1,10) ORDER BY day").bind(...params).all();
+  const profit=await env.DB.prepare("SELECT COUNT(DISTINCT o.id) AS tracked_orders,SUM(o.total_amount) AS tracked_revenue,SUM(COALESCE(c.cost,0)+COALESCE(dc.packaging_cost,0)+COALESCE(dc.other_cost,0)) AS direct_cost FROM orders o LEFT JOIN (SELECT oi.order_id,SUM(oic.total_cost) AS cost FROM order_items oi JOIN order_item_costs oic ON oic.order_item_id=oi.id GROUP BY oi.order_id) c ON c.order_id=o.id LEFT JOIN order_direct_costs dc ON dc.order_id=o.id WHERE o.status='completed' AND EXISTS(SELECT 1 FROM inventory_order_deductions d WHERE d.order_id=o.id)"+(from?" AND date(o.created_at)>=date(?)":"")+(to?" AND date(o.created_at)<=date(?)":"")).bind(...params).first();
+  return json({ok:true,summary:summary||{},statuses:statuses.results||[],products:products.results||[],customers:customers.results||[],daily:daily.results||[],profit:profit||{}});
+ }
+ if(url.pathname==="/api/admin/inventory"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Склад доступен только главному администратору"},403);
+  const rows=await env.DB.prepare("SELECT i.*,COALESCE(SUM(b.qty_remaining),0) AS stock_qty,COALESCE(SUM(b.qty_remaining*b.unit_cost),0) AS stock_value FROM inventory_items i LEFT JOIN inventory_batches b ON b.item_id=i.id GROUP BY i.id ORDER BY i.category,i.name").all();
+  return json({ok:true,items:rows.results||[]});
+ }
+ if(url.pathname==="/api/admin/inventory/items"&&request.method==="POST"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const name=text(body.name,120),category=text(body.category,40)||"other",unit=text(body.unit,20)||"шт",minStock=Number(body.minStock??0);
+  if(!name||!Number.isFinite(minStock)||minStock<0)return json({ok:false,error:"Проверьте название и минимальный остаток"},400);
+  try{await env.DB.prepare("INSERT INTO inventory_items(name,category,unit,min_stock) VALUES(?,?,?,?)").bind(name,category,unit,minStock).run();return json({ok:true,created:true});}
+  catch{return json({ok:false,error:"Такая позиция уже есть или данные некорректны"},409);}
+ }
+ if(url.pathname==="/api/admin/inventory/receipts"&&request.method==="POST"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const itemId=Number(body.itemId),quantity=Number(body.quantity),unitCost=Number(body.unitCost),supplier=text(body.supplier,120),note=text(body.note,500);
+  if(!Number.isSafeInteger(itemId)||itemId<1||!Number.isFinite(quantity)||quantity<=0||!validInteger(unitCost))return json({ok:false,error:"Проверьте позицию, количество и закупочную цену"},400);
+  const item=await env.DB.prepare("SELECT id FROM inventory_items WHERE id=? AND is_active=1").bind(itemId).first();if(!item)return json({ok:false,error:"Позиция склада не найдена"},404);
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO inventory_batches(item_id,qty_received,qty_remaining,unit_cost,supplier,note) VALUES(?,?,?,?,?,?)").bind(itemId,quantity,quantity,unitCost,supplier,note),
+   env.DB.prepare("INSERT INTO inventory_movements(item_id,movement_type,qty_delta,unit_cost,note) VALUES(?,'receipt',?,?,?)").bind(itemId,quantity,unitCost,note||("Поступление от "+(supplier||"поставщика")))
+  ]);
+  return json({ok:true,received:true});
+ }
+ if(url.pathname==="/api/admin/inventory/recipes"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  const rows=await env.DB.prepare("SELECT r.id,r.product_name,r.item_id,r.quantity_per_item,i.name AS item_name,i.unit FROM inventory_recipes r JOIN inventory_items i ON i.id=r.item_id ORDER BY r.product_name,i.name").all();
+  return json({ok:true,recipes:rows.results||[]});
+ }
+ if(url.pathname==="/api/admin/inventory/recipes"&&request.method==="POST"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const productName=text(body.productName,200),itemId=Number(body.itemId),quantity=Number(body.quantity);
+  if(!productName||!Number.isSafeInteger(itemId)||itemId<1||!Number.isFinite(quantity)||quantity<=0)return json({ok:false,error:"Проверьте товар, материал и расход"},400);
+  try{await env.DB.prepare("INSERT INTO inventory_recipes(product_name,item_id,quantity_per_item) VALUES(?,?,?) ON CONFLICT(product_name,item_id) DO UPDATE SET quantity_per_item=excluded.quantity_per_item").bind(productName,itemId,quantity).run();return json({ok:true,saved:true});}
+  catch{return json({ok:false,error:"Не удалось сохранить состав товара"},500);}
+ }
+
  if(url.pathname==="/api/admin/employees"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
   const rows=await env.DB.prepare("SELECT id,name,username,is_active,duty_date,created_at FROM employees ORDER BY is_active DESC,name COLLATE NOCASE").all();
