@@ -465,7 +465,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
   }
   await env.DB.batch([
    env.DB.prepare("UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?").bind(body.status,order.id),
-   env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) VALUES (?,'status_changed',?)").bind(order.id,session.name+" изменил статус: "+order.status+" → "+body.status)
+   env.DB.prepare("INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES (?,'status_changed',?,'staff',?,?)").bind(order.id,session.name+" изменил статус: "+order.status+" → "+body.status,session.role,session.employeeId,session.name)
   ]);
   return json({ok:true,updated:true});
  }
