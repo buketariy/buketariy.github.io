@@ -36,9 +36,10 @@ function parseFlowerRequests(comment) {
   const name=flower[1]+(color?" "+(flower[2]==="m"?color[1]:color[2]):"");
   const existing=items.find(x=>x.productName===name);
   if(existing)existing.quantity+=quantity;else items.push({productName:name,quantity});
-  const first=words[i],last=color&&flowerToken&&words.indexOf(flowerToken)>=0&&words.indexOf(flowerToken)>j?flowerToken:(color&&flowerToken?flowerToken:words[j]);
-  const endWord=color&&words[j+1]&&colorFor(words[j+1][0])?words[j+1]:flowerToken;
-  ranges.push([first.index,(endWord||flowerToken||words[j]).index+((endWord||flowerToken||words[j])[0].length)]);
+  const first=words[i];
+  const colorAfterFlower=flowerToken&&words[j+1]&&colorFor(words[j+1][0]);
+  const endWord=colorAfterFlower?words[j+1]:(flowerToken||words[j]);
+  ranges.push([first.index,endWord.index+endWord[0].length]);
  }
  const chars=String(comment||"").split("");
  for(const [a,b] of ranges)for(let k=a;k<b&&k<chars.length;k++)chars[k]=" ";
