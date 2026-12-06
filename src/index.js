@@ -16,12 +16,12 @@ function parseFlowerRequests(comment) {
   {re:/кремов\w*/iu,m:"кремовый",f:"кремовая"},{re:/син\w*/iu,m:"синий",f:"синяя"},{re:/голуб\w*/iu,m:"голубой",f:"голубая"}
  ];
  const source=String(comment||"");
- const re=/(\d{1,3})\s*(?:шт\.?|штук(?:и)?|стеб(?:ель|ля|лей))?\s*(?:(красн\w*|бел\w*|розов\w*|желт\w*|оранжев\w*|бордов\w*|сиренев\w*|фиолетов\w*|персиков\w*|кремов\w*|син\w*|голуб\w*)\s+)?(роз(?:а|ы|у|е|ой)?|тюльпан(?:ы|а|ов|у|е)?|пион(?:ы|а|ов|у|е)?|хризантем(?:а|ы|у|е|ой)?|гербер(?:а|ы|у|е)?|эустом(?:а|ы|у|е)?|гвоздик(?:а|и|у|е)?|лил(?:ия|ии|ию|ией)|гортенз(?:ия|ии|ию|ией)|орхиде(?:я|и|ю|ей)|альстромери(?:я|и|ю|ей|й?)|гипсофил(?:а|ы|у|е|ой)?)/giu;
+ const re=/(\d{1,3})\s*(?:шт\.?|штук(?:и)?|стеб(?:ель|ля|лей))?\s*(?:(красн\w*|бел\w*|розов\w*|желт\w*|оранжев\w*|бордов\w*|сиренев\w*|фиолетов\w*|персиков\w*|кремов\w*|син\w*|голуб\w*)\s+)?(роз(?:а|ы|у|е|ой)?|тюльпан(?:ы|а|ов|у|е)?|пион(?:ы|а|ов|у|е)?|хризантем(?:а|ы|у|е|ой)?|гербер(?:а|ы|у|е)?|эустом(?:а|ы|у|е)?|гвоздик(?:а|и|у|е)?|лил(?:ия|ии|ию|ией)|гортенз(?:ия|ии|ию|ией)|орхиде(?:я|и|ю|ей)|альстромери(?:я|и|ю|ей|й?)|гипсофил(?:а|ы|у|е|ой)?)(?:\\s+(красн\\w*|бел\\w*|розов\\w*|желт\\w*|оранжев\\w*|бордов\\w*|сиренев\\w*|фиолетов\\w*|персиков\\w*|кремов\\w*|син\\w*|голуб\\w*))?/giu;
  const items=[],ranges=[];
  for(const m of source.matchAll(re)){
   const quantity=Number(m[1]);if(!Number.isInteger(quantity)||quantity<1||quantity>1000)continue;
   const flower=flowers.find(x=>x.re.test(m[3]));if(!flower)continue;
-  const color=colors.find(x=>x.re.test(m[2]||""));
+  const color=colors.find(x=>x.re.test(m[2]||m[4]||""));
   const productName=flower.name+(color?" "+(flower.gender==="m"?color.m:color.f):"");
   const existing=items.find(x=>x.productName===productName);
   if(existing)existing.quantity+=quantity;else items.push({productName,quantity});
@@ -30,7 +30,7 @@ function parseFlowerRequests(comment) {
  const chars=Array.from(source);
  for(const [start,end] of ranges)for(let i=start;i<end&&i<chars.length;i++)chars[i]=" ";
  const rest=chars.join("");
- const needsReview=/(?:\d{1,3}\s*(?:шт\.?|штук|стеб|роз|тюльпан|пион|хризантем|гербер|эустом|гвоздик|лил|гортенз|орхиде|альстромери|гипсофил|букет|корзин|шар)|упаков|лент|открытк|зелень|декор)/iu.test(rest);
+ const needsReview=/(?:\d{1,3}\s*(?:шт\.?|штук|стеб|роз|тюльпан|пион|хризантем|гербер|эустом|гвоздик|лил|гортенз|орхиде|альстромери|гипсофил)|упаков|лент|открытк|зелень|декор)/iu.test(rest);
  return {items,needsReview};
 }
 
