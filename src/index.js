@@ -40,7 +40,7 @@ function parseFlowerRequests(comment) {
   const endWord=color&&words[j+1]&&colorFor(words[j+1][0])?words[j+1]:flowerToken;
   ranges.push([first.index,(endWord||flowerToken||words[j]).index+((endWord||flowerToken||words[j])[0].length)]);
  }
- const chars=Array.from(String(comment||""));
+ const chars=String(comment||"").split("");
  for(const [a,b] of ranges)for(let k=a;k<b&&k<chars.length;k++)chars[k]=" ";
  const rest=chars.join("");
  const needsReview=/роз|тюльпан|пион|хризантем|гербер|эустом|гвоздик|лил|гортенз|орхиде|альстромери|гипсофил|красн|бел|розов|желт|оранжев|бордов|сиренев|фиолетов|персиков|кремов|син|голуб|упаков|лент|открытк|зелень|декор|шар|корзин|букет|стебл/iu.test(rest);
