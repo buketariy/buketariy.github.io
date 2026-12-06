@@ -43,7 +43,7 @@ async function notifyTelegramOrder(env, order) {
     return false;
   }
   const itemLines = order.items.length
-    ? order.items.map((item) => `• ${item.productName} × ${item.quantity} — ${item.lineTotal.toLocaleString("ru-RU")} ₽`).join("\n")
+    ? order.items.map((item) => `• ${item.productName} × ${item.quantity} — ${item.priceConfirmed === false ? "цена уточняется" : item.lineTotal.toLocaleString("ru-RU") + " ₽"}`).join("\n")
     : order.orderDescription;
   const lines = [
     "🌷 НОВЫЙ ЗАКАЗ «БУКЕТАРИЙ»",
@@ -55,7 +55,7 @@ async function notifyTelegramOrder(env, order) {
     "",
     "Состав заказа:",
     itemLines,
-    `Итого: ${order.totalAmount.toLocaleString("ru-RU")} ₽`,
+    order.hasUnpricedItems ? `Предварительная сумма: ${order.totalAmount.toLocaleString("ru-RU")} ₽. Индивидуальные позиции требуют подтверждения цены.` : `Итого: ${order.totalAmount.toLocaleString("ru-RU")} ₽`,
     "",
     `Доставка: ${order.deliveryAddress}`,
     `Дата: ${order.deliveryDate}`,
@@ -584,7 +584,7 @@ export default {
       await notifyTelegramOrder(env, {
         publicId, customerName, customerPhone, recipientPhone, orderDescription,
         deliveryAddress, deliveryDate, deliveryTime, customerComment, channel,
-        totalAmount, items: normalizedItems
+        totalAmount, items: normalizedItems, hasUnpricedItems: commentItems.length > 0
       });
 
       return json({ ok: true, publicId, saved: true }, 201);
