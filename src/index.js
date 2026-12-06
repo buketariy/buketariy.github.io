@@ -153,7 +153,7 @@ async function adminRoute(request,env,url){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
-  const itemId=Number(body.itemId),quantity=Number(body.quantity),unitCost=Number(body.unitCost),type=text(body.type,20),note=text(body.note,300);
+  const itemId=Number(body.itemId),quantity=Number(body.quantity),type=text(body.type,20),note=text(body.note,300);
   if(!Number.isSafeInteger(itemId)||itemId<1||!Number.isFinite(quantity)||quantity<=0||!["return","writeoff"].includes(type))return json({ok:false,error:"Проверьте позицию, количество и тип операции"},400);
   const item=await env.DB.prepare("SELECT id FROM inventory_items WHERE id=? AND is_active=1").bind(itemId).first();
   if(!item)return json({ok:false,error:"Позиция склада не найдена"},404);
@@ -171,7 +171,6 @@ async function adminRoute(request,env,url){
     statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?)").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
    }
    await env.DB.batch(statements);
-   const stillAvailable=await env.DB.prepare("SELECT COUNT(*) AS cnt FROM inventory_movements WHERE order_id=? AND movement_type='consumption'").bind(order.id).first();
    const remaining=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN movement_type='consumption' THEN -qty_delta WHEN movement_type='return' THEN -qty_delta ELSE 0 END),0) AS qty FROM inventory_movements WHERE order_id=?").bind(order.id).first();
    await env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=?,updated_at=datetime('now') WHERE order_id=?").bind(Number(remaining?.qty||0)<=1e-8?"returned":"partial",order.id).run();
    return json({ok:true,returned:true});
