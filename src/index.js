@@ -395,10 +395,7 @@ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/item
    if(!already){
     const lines=await env.DB.prepare("SELECT id,product_name,quantity FROM order_items WHERE order_id=? ORDER BY id").bind(order.id).all();
     if(!(lines.results||[]).length){
-     const customName=text(order.order_description,200);
-     if(!customName)return json({ok:false,error:"В заказе нет товарных позиций. Добавьте описание заказа."},409);
-     await env.DB.prepare("INSERT INTO order_items(order_id,product_name,quantity,unit_price,line_total) VALUES(?,?,1,?,?)").bind(order.id,customName,Number(order.total_amount)||0,Number(order.total_amount)||0).run();
-     lines.results=[await env.DB.prepare("SELECT id,product_name,quantity FROM order_items WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(order.id).first()];
+     return json({ok:false,error:"В заказе нет товарных позиций. Добавьте конкретные товары и их количество в карточке заказа."},409);
     }
     const planned=[],missing=[];
     for(const line of lines.results||[]){
