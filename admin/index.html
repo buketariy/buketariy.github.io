@@ -145,6 +145,13 @@ header{padding:8px 0 14px}
   <div class="field"><label>Поставщик (необязательно)</label><input id="invSupplier" maxlength="120"></div>
   <button class="btn" type="submit">Сохранить поступление</button>
  </form>
+ <h3>Состав букета / рецептура</h3><form id="inventoryRecipeForm" class="employee-form">
+  <div class="field"><label>Название позиции как в заказе</label><input id="recipeProduct" required maxlength="200" placeholder="Например, Букет 25 красных роз"></div>
+  <div class="field"><label>Материал</label><select id="recipeItem" required></select></div>
+  <div class="field"><label>Расход на одну позицию заказа</label><input id="recipeQty" type="number" min="0.001" step="0.001" required placeholder="25"></div>
+  <button class="btn" type="submit">Добавить материал в состав</button>
+ </form>
+ <div class="tablewrap"><table><thead><tr><th>Позиция заказа</th><th>Материал</th><th>Расход на 1</th></tr></thead><tbody id="recipeRows"></tbody></table></div>
  <h3>Остатки</h3><div class="tablewrap"><table><thead><tr><th>Позиция</th><th>Категория</th><th>Остаток</th><th>Стоимость остатка</th><th>Минимум</th></tr></thead><tbody id="inventoryRows"></tbody></table></div>
  <p class="muted">Автоматическое списание будет включено после настройки рецептур товаров и завершения проверки переходов статусов. Пока склад фиксирует поступления и остатки.</p>
 </div>
@@ -179,6 +186,9 @@ async function loadInventory(){
   const d=await api('/api/admin/inventory');const items=d.items||[];
   $('inventoryRows').innerHTML=items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+esc(i.category)+'</td><td>'+Number(i.stock_qty||0)+' '+esc(i.unit)+'</td><td>'+rub(i.stock_value)+'</td><td>'+Number(i.min_stock||0)+' '+esc(i.unit)+'</td></tr>').join('')||'<tr><td colspan="5">Склад пока пуст</td></tr>';
   $('invReceiptItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
+  $('recipeItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
+  const recipes=await api('/api/admin/inventory/recipes');
+  $('recipeRows').innerHTML=(recipes.recipes||[]).map(r=>'<tr><td>'+esc(r.product_name)+'</td><td>'+esc(r.item_name)+'</td><td>'+esc(r.quantity_per_item)+' '+esc(r.unit)+'</td></tr>').join('')||'<tr><td colspan="3">Рецептуры пока не настроены</td></tr>';
   $('inventoryError').textContent='';
  }catch(e){$('inventoryError').textContent=e.message;}
 }
@@ -192,6 +202,7 @@ $('employeeForm').onsubmit=async e=>{e.preventDefault();$('employeeError').textC
 $('analyticsRefresh').onclick=loadAnalytics;$('analyticsFrom').onchange=loadAnalytics;$('analyticsTo').onchange=loadAnalytics;
 $('inventoryRefresh').onclick=loadInventory;
 $('inventoryItemForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/items',{method:'POST',body:JSON.stringify({name:$('invName').value.trim(),category:$('invCategory').value,unit:$('invUnit').value,minStock:Number($('invMin').value||0)})});$('inventoryItemForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
+$('inventoryRecipeForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/recipes',{method:'POST',body:JSON.stringify({productName:$('recipeProduct').value.trim(),itemId:Number($('recipeItem').value),quantity:Number($('recipeQty').value)})});$('inventoryRecipeForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
 $('inventoryReceiptForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/receipts',{method:'POST',body:JSON.stringify({itemId:Number($('invReceiptItem').value),quantity:Number($('invReceiptQty').value),unitCost:Number($('invReceiptCost').value),supplier:$('invSupplier').value.trim()})});$('inventoryReceiptForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
 $('refresh').onclick=loadOrders;$('searchBtn').onclick=loadOrders;$('filter').onchange=loadOrders;$('search').onkeydown=e=>{if(e.key==='Enter')loadOrders();};
 $('orders').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openOrder(b.dataset.open);};
