@@ -237,11 +237,17 @@ async function adminRoute(request,env,url){
  if(statusMatch&&request.method==="PATCH"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const allowed=["new","accepted","in_progress","completed","cancelled"];if(!allowed.includes(body.status))return json({ok:false,error:"Недопустимый статус"},400);
-  const order=await env.DB.prepare("SELECT id,status,assigned_employee_id FROM orders WHERE public_id=?").bind(statusMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  const order=await env.DB.prepare("SELECT id,status,assigned_employee_id,order_description,total_amount FROM orders WHERE public_id=?").bind(statusMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
   if(body.status==="in_progress"&&order.status!=="in_progress"){
    const already=await env.DB.prepare("SELECT id FROM inventory_order_deductions WHERE order_id=?").bind(order.id).first();
    if(!already){
     const lines=await env.DB.prepare("SELECT id,product_name,quantity FROM order_items WHERE order_id=? ORDER BY id").bind(order.id).all();
+    if(!(lines.results||[]).length){
+     const customName=text(order.order_description,200);
+     if(!customName)return json({ok:false,error:"В заказе нет товарных позиций. Добавьте описание заказа."},409);
+     await env.DB.prepare("INSERT INTO order_items(order_id,product_name,quantity,unit_price,line_total) VALUES(?,?,1,?,?)").bind(order.id,customName,Number(order.total_amount)||0,Number(order.total_amount)||0).run();
+     lines.results=[await env.DB.prepare("SELECT id,product_name,quantity FROM order_items WHERE order_id=? ORDER BY id DESC LIMIT 1").bind(order.id).first()];
+    }
     const planned=[],missing=[];
     for(const line of lines.results||[]){
      const recipe=await env.DB.prepare("SELECT r.item_id,r.quantity_per_item,i.name AS item_name,i.unit FROM inventory_recipes r JOIN inventory_items i ON i.id=r.item_id WHERE r.product_name=? COLLATE NOCASE").bind(line.product_name).all();
