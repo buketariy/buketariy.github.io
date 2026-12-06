@@ -213,7 +213,7 @@ async function loadInventory(){
   const ledger=await api('/api/admin/inventory/movements'),sum=ledger.last30Days||{};
   $('invPurchases').textContent=rub(sum.purchases_value);$('invConsumed').textContent=rub(sum.consumed_cost);$('invWriteoffs').textContent=rub(sum.writeoff_cost);$('invReturned').textContent=rub(sum.returned_value);
   const movementNames={receipt:'Закупка',consumption:'В заказ',writeoff:'Списание',return:'Возврат',adjustment:'Корректировка'};
-  $('inventoryMovementRows').innerHTML=(ledger.movements||[]).map(m=>'<tr><td>'+esc(m.created_at)+'</td><td>'+esc(m.item_name)+'</td><td>'+esc(movementNames[m.movement_type]||m.movement_type)+'</td><td>'+Number(m.qty_delta||0)+' '+esc(m.unit)+'</td><td>'+rub(m.total_cost)+'</td><td>'+esc(m.order_public_id||m.note||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Операций пока нет</td></tr>';
+  $('inventoryMovementRows').innerHTML=(ledger.movements||[]).map(m=>'<tr><td>'+esc(m.created_at)+'</td><td>'+esc(m.item_name)+(m.batch_id?'<small class="muted" style="display:block">Партия №'+esc(m.batch_id)+(m.supplier?' · '+esc(m.supplier):'')+'</small>':'')+'</td><td>'+esc(movementNames[m.movement_type]||m.movement_type)+'</td><td>'+Number(m.qty_delta||0)+' '+esc(m.unit)+'</td><td>'+rub(m.total_cost)+'</td><td>'+esc(m.order_public_id||m.note||'—')+'</td></tr>').join('')||'<tr><td colspan="6">Операций пока нет</td></tr>';
   $('inventoryError').textContent='';
  }catch(e){$('inventoryError').textContent=e.message;}
 }
