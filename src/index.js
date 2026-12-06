@@ -149,6 +149,35 @@ async function adminRoute(request,env,url){
   ]);
   return json({ok:true,received:true});
  }
+ if(url.pathname==="/api/admin/inventory/adjustments"&&request.method==="POST"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const itemId=Number(body.itemId),quantity=Number(body.quantity),unitCost=Number(body.unitCost),type=text(body.type,20),note=text(body.note,300);
+  if(!Number.isSafeInteger(itemId)||itemId<1||!Number.isFinite(quantity)||quantity<=0||!["return","writeoff"].includes(type))return json({ok:false,error:"Проверьте позицию, количество и тип операции"},400);
+  const item=await env.DB.prepare("SELECT id FROM inventory_items WHERE id=? AND is_active=1").bind(itemId).first();
+  if(!item)return json({ok:false,error:"Позиция склада не найдена"},404);
+  if(type==="return"){
+   if(!validInteger(unitCost))return json({ok:false,error:"Укажите закупочную стоимость возвращаемого материала за единицу"},400);
+   await env.DB.batch([
+    env.DB.prepare("INSERT INTO inventory_batches(item_id,qty_received,qty_remaining,unit_cost,supplier,note) VALUES(?,?,?,?,?,?)").bind(itemId,quantity,quantity,unitCost,"Возврат",note||"Возврат пригодного материала"),
+    env.DB.prepare("INSERT INTO inventory_movements(item_id,movement_type,qty_delta,unit_cost,note) VALUES(?,'return',?,?,?)").bind(itemId,quantity,unitCost,note||"Возврат пригодного материала")
+   ]);
+   return json({ok:true,returned:true});
+  }
+  const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(itemId).all();
+  const available=(batches.results||[]).reduce((sum,b)=>sum+Number(b.qty_remaining),0);
+  if(available+1e-8<quantity)return json({ok:false,error:"Нельзя списать больше остатка. Доступно: "+available},409);
+  let left=quantity;const statements=[];
+  for(const batch of batches.results||[]){
+   if(left<=1e-8)break;
+   const take=Math.min(left,Number(batch.qty_remaining));left-=take;
+   statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining-? WHERE id=? AND qty_remaining>=?").bind(take,batch.id,take));
+   statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,note) VALUES(?,?,'writeoff',?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,note||"Ручное списание / порча"));
+  }
+  await env.DB.batch(statements);
+  return json({ok:true,writtenOff:true});
+ }
  if(url.pathname==="/api/admin/inventory/recipes"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
   const rows=await env.DB.prepare("SELECT r.id,r.product_name,r.item_id,r.quantity_per_item,i.name AS item_name,i.unit FROM inventory_recipes r JOIN inventory_items i ON i.id=r.item_id ORDER BY r.product_name,i.name").all();
