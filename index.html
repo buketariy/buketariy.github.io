@@ -189,6 +189,68 @@ input,select,textarea{background:#fffaf5;border-color:#dfcbb9}
 footer{border-color:#dfcbb9}
 @media(max-width:760px){.hero{border-radius:2px;padding:70px 0 54px}.hero:after{width:90vw;height:90vw;right:-38%;top:-18%}}
 
+
+/* Final approved refinements: aligned bouquet cards and fluid storefront */
+:root{--bg:#f4e9df;--card:rgba(255,249,243,.58);--soft:rgba(234,217,202,.42);--line:rgba(143,105,78,.12)}
+html{background:#f4e9df}
+body{
+ background:
+  radial-gradient(ellipse at 12% 18%,rgba(255,251,246,.92) 0%,rgba(255,251,246,0) 38%),
+  radial-gradient(ellipse at 88% 42%,rgba(218,190,166,.48) 0%,rgba(218,190,166,0) 42%),
+  linear-gradient(132deg,#f8eee5 0%,#f1e2d5 42%,#e8d4c3 72%,#f5e9df 100%);
+ background-attachment:fixed;
+}
+header{background:rgba(248,239,231,.72);backdrop-filter:blur(18px);border-bottom:1px solid rgba(91,61,44,.07)}
+.hero{
+ border:0;border-radius:0;background:transparent;overflow:visible;
+ margin-bottom:clamp(34px,5vw,64px);
+}
+.hero:before{
+ inset:-12% -8%;border-radius:48%;
+ background:
+  radial-gradient(ellipse at 18% 28%,rgba(255,255,255,.66),transparent 48%),
+  radial-gradient(ellipse at 78% 68%,rgba(174,132,101,.18),transparent 48%);
+ filter:blur(8px);
+}
+.hero:after{opacity:.42;border-color:rgba(255,250,244,.6);box-shadow:0 0 0 42px rgba(255,250,244,.045),0 0 0 88px rgba(255,250,244,.035)}
+.hero-copy{padding-left:clamp(10px,2.2vw,28px)}
+.hero-meta{padding-left:clamp(10px,2.2vw,28px)}
+.eyebrow{letter-spacing:.24em}
+h2{border:0}
+.cols{gap:10px}
+.col{border:1px solid rgba(143,105,78,.13);background:rgba(255,250,245,.25);backdrop-filter:blur(8px)}
+.col.on{background:#503526;border-color:#503526}
+.grid{align-items:stretch}
+.card{
+ display:grid;
+ grid-template-rows:auto minmax(2.5em,auto) minmax(2.2em,auto) 32px 28px 40px;
+ align-content:start;
+ gap:7px;
+ min-height:100%;
+}
+.card .pic{grid-row:1;width:100%;aspect-ratio:4/5}
+.card h3{grid-row:2;min-height:2.5em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:5px 0 0}
+.card small{grid-row:3;min-height:2.2em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.45}
+.card .sz{grid-row:4;align-self:center;min-height:32px;align-items:center;margin:0}
+.card .price{grid-row:5;align-self:center;margin:0}
+.card .btn{grid-row:6;align-self:stretch;justify-self:stretch;width:100%;min-width:0;height:40px;display:flex;align-items:center;justify-content:center;margin:0}
+.pic{border:0;border-radius:3px;box-shadow:0 8px 26px rgba(85,57,39,.045)}
+.box{
+ background:linear-gradient(145deg,rgba(255,250,245,.46),rgba(239,222,207,.24));
+ border:0;border-radius:4px;box-shadow:0 10px 32px rgba(85,57,39,.035)
+}
+.info{gap:clamp(18px,3vw,34px)}
+form{background:rgba(255,250,245,.56);border:1px solid rgba(143,105,78,.12);border-radius:5px;backdrop-filter:blur(12px)}
+footer{border-top-color:rgba(143,105,78,.13)}
+@media(max-width:760px){
+ .hero{padding:70px 0 46px}
+ .hero-copy,.hero-meta{padding-left:9px}
+ .card{grid-template-rows:auto minmax(2.5em,auto) minmax(2.2em,auto) 30px 26px 38px;gap:6px}
+ .card .sz{min-height:30px}
+ .card .btn{height:38px}
+ .box{background:linear-gradient(145deg,rgba(255,250,245,.48),rgba(239,222,207,.22))}
+}
+
 </style>
 </head>
 <body>
