@@ -249,18 +249,26 @@ async function adminRoute(request,env,url){
     }
     if(missing.length)return json({ok:false,error:"Нельзя перевести заказ в работу: не настроена рецептура для позиции(й): "+[...new Set(missing)].join(", ")+". Сначала добавьте состав в разделе «Склад»."},409);
     const statements=[];
-    for(const p of planned){
-     let left=p.needed,totalCost=0;
-     const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(p.itemId).all();
+    const byItem=new Map();
+    for(const p of planned){if(!byItem.has(p.itemId))byItem.set(p.itemId,[]);byItem.get(p.itemId).push(p);}
+    for(const [itemId,parts] of byItem){
+     const totalNeeded=parts.reduce((sum,p)=>sum+p.needed,0);
+     let left=totalNeeded,totalCost=0;
+     const first=parts[0];
+     const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(itemId).all();
      const available=(batches.results||[]).reduce((sum,b)=>sum+Number(b.qty_remaining),0);
-     if(available+1e-8<left)return json({ok:false,error:"Недостаточно остатка: "+p.itemName+". Нужно "+p.needed+" "+p.unit+", доступно "+available+" "+p.unit+"."},409);
+     if(available+1e-8<left)return json({ok:false,error:"Недостаточно остатка: "+first.itemName+". Нужно "+totalNeeded+" "+first.unit+", доступно "+available+" "+first.unit+"."},409);
+     const used=[];
      for(const batch of batches.results||[]){
       if(left<=1e-8)break;
-      const take=Math.min(left,Number(batch.qty_remaining));left-=take;totalCost+=take*Number(batch.unit_cost);
+      const take=Math.min(left,Number(batch.qty_remaining));left-=take;totalCost+=take*Number(batch.unit_cost);used.push({take,cost:Number(batch.unit_cost)});
       statements.push(env.DB.prepare("UPDATE inventory_batches SET qty_remaining=qty_remaining-? WHERE id=? AND qty_remaining>=?").bind(take,batch.id,take));
-      statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'consumption',?,?,?,?)").bind(p.itemId,batch.id,-take,batch.unit_cost,order.id,"Списание по заказу "+statusMatch[1]));
+      statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'consumption',?,?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,order.id,"Списание по заказу "+statusMatch[1]));
      }
-     statements.push(env.DB.prepare("INSERT INTO order_item_costs(order_item_id,inventory_item_id,quantity,unit_cost,total_cost) VALUES(?,?,?,?,?) ON CONFLICT(order_item_id,inventory_item_id) DO UPDATE SET quantity=excluded.quantity,unit_cost=excluded.unit_cost,total_cost=excluded.total_cost").bind(p.lineId,p.itemId,p.needed,Math.round(totalCost/p.needed),Math.round(totalCost)));
+     for(const p of parts){
+      const lineCost=Math.round(totalCost*(p.needed/totalNeeded));
+      statements.push(env.DB.prepare("INSERT INTO order_item_costs(order_item_id,inventory_item_id,quantity,unit_cost,total_cost) VALUES(?,?,?,?,?) ON CONFLICT(order_item_id,inventory_item_id) DO UPDATE SET quantity=excluded.quantity,unit_cost=excluded.unit_cost,total_cost=excluded.total_cost").bind(p.lineId,itemId,p.needed,Math.round(lineCost/p.needed),lineCost));
+     }
     }
     statements.push(env.DB.prepare("INSERT INTO inventory_order_deductions(order_id,deduction_status) VALUES(?,'deducted')").bind(order.id));
     if(statements.length)await env.DB.batch(statements);
