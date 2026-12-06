@@ -147,11 +147,11 @@ header{padding:8px 0 14px}
  </form>
  <h3>Возврат пригодных материалов / списание порчи</h3>
  <form id="inventoryAdjustmentForm" class="employee-form">
-  <div class="field"><label>Операция</label><select id="invAdjustmentType"><option value="return">Вернуть пригодный материал</option><option value="writeoff">Списать порчу / непригодный материал</option></select></div>
+  <div class="field"><label>Операция</label><select id="invAdjustmentType"><option value="return">Вернуть пригодный материал по заказу</option><option value="writeoff">Списать порчу / непригодный материал</option></select></div>
+  <div class="field" id="invReturnOrderField"><label>Номер заказа</label><input id="invAdjustmentOrder" maxlength="40" placeholder="Например, BK-123456" autocomplete="off"></div>
   <div class="field"><label>Позиция склада</label><select id="invAdjustmentItem" required></select></div>
   <div class="field"><label>Количество</label><input id="invAdjustmentQty" type="number" min="0.01" step="0.01" required></div>
-  <div class="field" id="invReturnCostField"><label>Закупочная стоимость за единицу, ₽</label><input id="invAdjustmentCost" type="number" min="0" step="1" value="0"></div>
-  <div class="field"><label>Причина / примечание</label><input id="invAdjustmentNote" maxlength="300" placeholder="Например, ленты остались целыми после отмены"></div>
+  <div class="field"><label>Причина / примечание</label><input id="invAdjustmentNote" maxlength="300" placeholder="Например, ленты остались целыми после отмены заказа"></div>
   <button class="btn" type="submit">Провести операцию</button>
  </form>
  <h3>Состав букета / рецептура</h3><form id="inventoryRecipeForm" class="employee-form">
@@ -222,8 +222,8 @@ $('employeeForm').onsubmit=async e=>{e.preventDefault();$('employeeError').textC
 $('analyticsRefresh').onclick=loadAnalytics;$('analyticsFrom').onchange=loadAnalytics;$('analyticsTo').onchange=loadAnalytics;
 $('inventoryRefresh').onclick=loadInventory;
 $('inventoryItemForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/items',{method:'POST',body:JSON.stringify({name:$('invName').value.trim(),category:$('invCategory').value,unit:$('invUnit').value,minStock:Number($('invMin').value||0)})});$('inventoryItemForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
-$('invAdjustmentType').onchange=()=>{$('invReturnCostField').classList.toggle('hidden',$('invAdjustmentType').value!=='return');};
-$('inventoryAdjustmentForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/adjustments',{method:'POST',body:JSON.stringify({type:$('invAdjustmentType').value,itemId:Number($('invAdjustmentItem').value),quantity:Number($('invAdjustmentQty').value),unitCost:Number($('invAdjustmentCost').value||0),note:$('invAdjustmentNote').value.trim()})});$('inventoryAdjustmentForm').reset();$('invReturnCostField').classList.remove('hidden');await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
+$('invAdjustmentType').onchange=()=>{$('invReturnOrderField').classList.toggle('hidden',$('invAdjustmentType').value!=='return');};
+$('inventoryAdjustmentForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/adjustments',{method:'POST',body:JSON.stringify({type:$('invAdjustmentType').value,orderPublicId:$('invAdjustmentOrder').value.trim(),itemId:Number($('invAdjustmentItem').value),quantity:Number($('invAdjustmentQty').value),note:$('invAdjustmentNote').value.trim()})});$('inventoryAdjustmentForm').reset();$('invReturnOrderField').classList.remove('hidden');await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
 $('inventoryRecipeForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/recipes',{method:'POST',body:JSON.stringify({productName:$('recipeProduct').value.trim(),itemId:Number($('recipeItem').value),quantity:Number($('recipeQty').value)})});$('inventoryRecipeForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
 $('inventoryReceiptForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/receipts',{method:'POST',body:JSON.stringify({itemId:Number($('invReceiptItem').value),quantity:Number($('invReceiptQty').value),unitCost:Number($('invReceiptCost').value),supplier:$('invSupplier').value.trim()})});$('inventoryReceiptForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
 document.querySelectorAll('.sidebar-nav a').forEach(a=>a.addEventListener('click',e=>{const target=a.getAttribute('href')?.slice(1);if(['ordersPanel','analyticsPanel','inventoryPanel','employeePanel'].includes(target)){e.preventDefault();showAdminSection(target);}}));
