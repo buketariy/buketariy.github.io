@@ -43,7 +43,7 @@ function parseFlowerRequests(comment) {
  const chars=Array.from(String(comment||""));
  for(const [a,b] of ranges)for(let k=a;k<b&&k<chars.length;k++)chars[k]=" ";
  const rest=chars.join("");
- const needsReview=/[0-9]+|упаков|лент|открытк|зелень|декор|шар|корзин/iu.test(rest);
+ const needsReview=/[0-9]+|роз|тюльпан|пион|хризантем|гербер|эустом|гвоздик|лил|гортенз|орхиде|альстромери|гипсофил|красн|бел|розов|желт|оранжев|бордов|сиренев|фиолетов|персиков|кремов|син|голуб|упаков|лент|открытк|зелень|декор|шар|корзин/iu.test(rest);
  return {items,needsReview};
 }
 
