@@ -223,9 +223,9 @@ async function adminRoute(request,env,url){
    for(const row of consumed.results||[]){if(left<=1e-8)break;const qty=Math.min(left,Number(row.available_qty));left-=qty;
     statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note) VALUES(?,?,'return',?,?,?,?)").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
    }
+   statements.push(env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=CASE WHEN NOT EXISTS (SELECT 1 FROM inventory_movements m WHERE m.order_id=? AND m.batch_id IS NOT NULL AND m.movement_type IN ('consumption','return') GROUP BY m.batch_id HAVING SUM(CASE WHEN m.movement_type='consumption' THEN -m.qty_delta WHEN m.movement_type='return' THEN -m.qty_delta ELSE 0 END)>0.00000001) THEN 'returned' ELSE 'partial' END,updated_at=datetime('now') WHERE order_id=?").bind(order.id,order.id));
+   statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'inventory_return',?)").bind(order.id,"Возвращено материала: "+quantity+" ед. · "+(note||"Пригодный материал")));
    await env.DB.batch(statements);
-   const remaining=await env.DB.prepare("SELECT COUNT(*) AS batches_with_balance FROM (SELECT batch_id FROM inventory_movements WHERE order_id=? AND batch_id IS NOT NULL AND movement_type IN ('consumption','return') GROUP BY batch_id HAVING SUM(CASE WHEN movement_type='consumption' THEN -qty_delta WHEN movement_type='return' THEN -qty_delta ELSE 0 END)>0.00000001)").bind(order.id).first();
-   await env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=?,updated_at=datetime('now') WHERE order_id=?").bind(Number(remaining?.batches_with_balance||0)===0?"returned":"partial",order.id).run();
    return json({ok:true,returned:true});
   }
   const batches=await env.DB.prepare("SELECT id,qty_remaining,unit_cost FROM inventory_batches WHERE item_id=? AND qty_remaining>0 ORDER BY received_at,id").bind(itemId).all();
