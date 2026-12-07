@@ -141,5 +141,19 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertIn("missingIndexes.length===0", system_check)
 
 
+
+    def test_worker_static_assets_exclude_source_and_operational_files(self):
+        assetsignore = (ROOT / ".assetsignore").read_text(encoding="utf-8")
+        for path in (
+            "src/",
+            "migrations/",
+            "wrangler.jsonc",
+            "SECURITY-DEPLOYMENT.md",
+            ".github/",
+            ".gitignore",
+            "*.md",
+        ):
+            self.assertIn(path, assetsignore)
+
 if __name__ == "__main__":
     unittest.main()
