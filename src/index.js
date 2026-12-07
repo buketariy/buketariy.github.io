@@ -198,6 +198,15 @@ async function adminRoute(request,env,url){
   return json({ok:true,deleted:true});
  }
 
+ if(url.pathname==="/api/admin/system-check"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Проверка запуска доступна только главному администратору"},403);
+  const requiredTables=["orders","order_items","order_events","employees","inventory_items","inventory_batches","inventory_movements","inventory_recipes","inventory_order_deductions","order_item_costs","order_direct_costs","cash_transactions"];
+  const tableRows=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
+  const existing=new Set((tableRows.results||[]).map(row=>row.name));
+  const missingTables=requiredTables.filter(name=>!existing.has(name));
+  const secrets={adminPassword:Boolean(env.ADMIN_PASSWORD),sessionSecret:Boolean(env.ADMIN_SESSION_SECRET),telegramBotToken:Boolean(env.TELEGRAM_BOT_TOKEN),telegramChatId:Boolean(env.TELEGRAM_CHAT_ID)};
+  return json({ok:true,requiredTables,missingTables,secrets,databaseReady:missingTables.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
+ }
  if(url.pathname==="/api/admin/alerts"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Центр сигналов доступен только главному администратору"},403);
   const reviewOrders=await env.DB.prepare("SELECT public_id,customer_name,status,created_at,order_description FROM orders WHERE status NOT IN ('completed','cancelled') AND comment_parse_status='manual_review' ORDER BY created_at DESC LIMIT 50").all();
