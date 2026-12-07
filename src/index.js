@@ -757,7 +757,7 @@ export default {
     if (!customerName || !customerPhone || !orderDescription || !deliveryAddress || !deliveryDate) {
       return json({ ok: false, error: "Required order fields are missing" }, 400);
     }
-    const validDeliveryDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(deliveryDate) && !Number.isNaN(Date.parse(deliveryDate + "T00:00:00Z")) && new Date(deliveryDate + "T00:00:00Z").toISOString().slice(0,10) === deliveryDate;
+    const validDeliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate) && !Number.isNaN(Date.parse(deliveryDate + "T00:00:00Z")) && new Date(deliveryDate + "T00:00:00Z").toISOString().slice(0,10) === deliveryDate;
     if (!validDeliveryDate || deliveryDate < tomskDate()) return json({ ok: false, error: "Delivery date must be a valid current or future date" }, 400);
     if (!["pending", "telegram", "max"].includes(channel)) {
       return json({ ok: false, error: "Invalid channel" }, 400);
