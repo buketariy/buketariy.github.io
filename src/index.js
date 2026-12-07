@@ -4,10 +4,10 @@ function parseFlowerRequests(comment) {
  const flowerTypes=[
   ["роз","Роза","f"],["тюльпан","Тюльпан","m"],["пион","Пион","m"],
   ["хризантем","Хризантема","f"],["гербер","Гербера","f"],["эустом","Эустома","f"],
-  ["гвоздик","Гвоздика","f"],["лил","Лилия","f"],["гортенз","Гортензия","f"],
+  ["гвоздик","Гвоздика","f"],["лили","Лилия","f"],["гортенз","Гортензия","f"],
   ["орхиде","Орхидея","f"],["альстромери","Альстромерия","f"],["гипсофил","Гипсофила","f"],
   ["ромашк","Ромашка","f"],["ранункулюс","Ранункулюс","m"],["маттиол","Маттиола","f"],
-  ["анемон","Анемона","f"],["ирис","Ирис","m"],["кал","Калла","f"],["фрез","Фрезия","f"]
+  ["анемон","Анемона","f"],["ирис","Ирис","m"],["калла","Калла","f"],["фрез","Фрезия","f"]
  ];
  const colorTypes=[
   ["красн","красный","красная"],["бел","белый","белая"],["розов","розовый","розовая"],
@@ -365,7 +365,7 @@ async function adminRoute(request,env,url){
  if(url.pathname==="/api/admin/inventory/recipes"&&request.method==="POST"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
-  const productName=text(body.productName,200),itemId=Number(body.itemId),quantity=Number(body.quantity);
+  const productName=text(body.productName,200).replace(/\s+/g," "),itemId=Number(body.itemId),quantity=Number(body.quantity);
   if(!productName||!Number.isSafeInteger(itemId)||itemId<1||!Number.isFinite(quantity)||quantity<=0)return json({ok:false,error:"Проверьте товар, материал и расход"},400);
   try{await env.DB.prepare("INSERT INTO inventory_recipes(product_name,item_id,quantity_per_item) VALUES(?,?,?) ON CONFLICT(product_name,item_id) DO UPDATE SET quantity_per_item=excluded.quantity_per_item").bind(productName,itemId,quantity).run();return json({ok:true,saved:true});}
   catch{return json({ok:false,error:"Не удалось сохранить состав товара"},500);}
