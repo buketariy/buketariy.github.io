@@ -115,6 +115,7 @@ class D1SchemaTests(unittest.TestCase):
         self.db.execute(
             "INSERT INTO inventory_order_deductions(order_id,deduction_status) VALUES(1,'deducted')"
         )
+        self.db.commit()
         with self.assertRaises(sqlite3.IntegrityError):
             with self.db:
                 self.db.execute(
@@ -237,6 +238,7 @@ class D1SchemaTests(unittest.TestCase):
             "INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost) "
             "VALUES(2,2,'receipt',1,200)"
         )
+        self.db.commit()
 
         with self.assertRaises(sqlite3.IntegrityError):
             with self.db:
