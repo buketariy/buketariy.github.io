@@ -657,7 +657,8 @@ export default {
       normalizedItems.push({ productName, quantity, unitPrice, lineTotal, source:"catalog", priceConfirmed:true });
     }
 
-    const parsedComment=parseFlowerRequests(customerComment);
+    const freeTextOrder=[orderDescription,customerComment].filter(Boolean).join("\n");
+    const parsedComment=parseFlowerRequests(freeTextOrder);
     if(parsedComment.items.some(item=>item.quantity>1000)||normalizedItems.length+parsedComment.items.length>50){
       return json({ok:false,error:"В заказе не должно быть больше 50 позиций, а количество одной позиции не должно превышать 1000. Уточните состав заказа."},400);
     }
@@ -694,7 +695,7 @@ export default {
       `).bind(publicId));
 
       if(commentItems.length||parsedComment.needsReview){
-        const description=commentItems.length?'Из комментария распознаны позиции: '+commentItems.map(x=>x.productName+' × '+x.quantity).join(', ')+'. Цены требуют подтверждения.':'Комментарий содержит возможный состав заказа, требуется ручная проверка.';
+        const description=commentItems.length?'Из текста заявки распознаны позиции: '+commentItems.map(x=>x.productName+' × '+x.quantity).join(', ')+'. Цены требуют подтверждения.':'Текст заявки содержит нераспознанные детали состава, требуется ручная проверка.';
         statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) SELECT id,'comment_parsed',? FROM orders WHERE public_id=?").bind(description,publicId));
       }
 
