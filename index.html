@@ -265,7 +265,7 @@ footer{border-top-color:rgba(143,105,78,.13)}
 <div class="chips" id="chips"></div>
 <h2 id="info">Доставка и оплата</h2>
 <div class="info">
-<div class="box"><h3>Доставка по Томску</h3><p>Привозим в назначенное время. Стоимость и свободные интервалы называем при подтверждении заявки.</p></div>
+<div class="box"><h3>Доставка по Томску</h3><p>Бесплатно доставляем по Томску. Время доставки согласуем при подтверждении заявки.</p></div>
 <div class="box"><h3>Фото перед доставкой</h3><p>Пришлём фото готового букета, чтобы вы убедились, что всё идеально.</p></div>
 <div class="box"><h3>Оплата</h3><p>Способ оплаты уточняем при подтверждении заказа.</p></div>
 </div>
@@ -285,13 +285,13 @@ footer{border-top-color:rgba(143,105,78,.13)}
 <button class="btn" type="submit">Отправить заявку</button>
 <small class="note">После отправки заявка автоматически поступит в нашу систему и рабочий Telegram. Мы свяжемся с вами для подтверждения заказа.</small>
 </form>
-<div class="ov c" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtt"><div class="pn done-modal"><div class="dh"><b id="dtt">Заказ принят!</b><button class="x" id="doneClose" type="button" aria-label="Закрыть">✕</button></div><div style="text-align:center;padding:18px 4px 8px"><div style="font-size:42px;line-height:1.2;margin-bottom:12px" aria-hidden="true">🌷</div><p class="note" id="dn" style="margin:0 0 20px">Заявка сохранена. Мы уже получили её в рабочую систему и Telegram и свяжемся с вами для подтверждения заказа.</p><button class="btn full" id="doneOk" type="button">Отлично</button></div></div></div>
+<div class="ov c" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtt"><div class="pn done-modal"><div class="dh"><b id="dtt">Заказ принят!</b><button class="x" id="doneClose" type="button" aria-label="Закрыть">✕</button></div><div style="text-align:center;padding:18px 4px 8px"><div style="font-size:42px;line-height:1.2;margin-bottom:12px" aria-hidden="true">🌷</div><p class="note" id="dn" style="margin:0 0 20px">Заявка сохранена. Выберите удобный мессенджер, чтобы связаться с нами по заказу.</p><div class="channel-actions"><a class="btn full" id="doneTelegram" href="https://t.me/buketarii_tomsk" target="_blank" rel="noopener">Продолжить в Telegram</a><button class="btn o full" id="doneMax" type="button" disabled>MAX — ссылка скоро появится</button></div><p class="channel-hint" id="doneChannelHint">Заказ уже сохранён в системе. Выбор мессенджера не влияет на его приём.</p><button class="btn o full" id="doneOk" type="button" style="margin-top:14px">Готово</button></div></div></div>
 <h2 id="contacts">Контакты</h2>
 <div class="box"><p style="margin:0">Телефон: <a href="tel:+79948872926" style="color:inherit">+7 (994) 887-29-26</a><br>Доставка по Томску</p></div>
 <p class="seo" id="about" style="margin-top:28px">Букетарий — сервис доставки цветов в Томске. В каталоге собраны букеты из роз, гортензий и хризантем. Если не нашли подходящий вариант, оставьте заявку, и мы соберём букет под ваш повод.</p>
 </main>
 <footer><div class="w"><div class="fc"><b>Информация</b><a href="#about">О нас</a><a href="#contacts">Контакты</a><a href="#info">Доставка</a><a href="#info">Оплата</a><a href="#care">Как хранить цветы</a><a href="#" data-lg="privacy">Политика конфиденциальности</a><a href="#" data-lg="consent">Согласие на обработку данных</a><a href="#" data-lg="legal">Юридическая информация</a></div><div class="fc"><b>Связь с нами</b><a href="tel:+79948872926">+7 (994) 887-29-26</a><a id="ftg" href="#" target="_blank" rel="noopener">Telegram</a><a id="fmx" href="#" target="_blank" rel="noopener" hidden>MAX</a></div></div></footer>
-<div class="ov" id="drawer" hidden><div class="pn"><div class="dh"><b>Корзина</b><button class="x" id="dx" type="button" aria-label="Закрыть">✕</button></div><div class="ciw" id="ci"></div><div class="dft" id="dft"><div class="row"><span>Товары</span><span id="st"></span></div><div class="row"><span>Доставка</span><span>рассчитаем при подтверждении</span></div><div class="row tot"><span>Итого от</span><b id="ct"></b></div><button class="btn full" id="co" type="button">Оформить заказ</button></div></div></div>
+<div class="ov" id="drawer" hidden><div class="pn"><div class="dh"><b>Корзина</b><button class="x" id="dx" type="button" aria-label="Закрыть">✕</button></div><div class="ciw" id="ci"></div><div class="dft" id="dft"><div class="row"><span>Товары</span><span id="st"></span></div><div class="row"><span>Доставка</span><span>Бесплатно по Томску</span></div><div class="row tot"><span>Итого от</span><b id="ct"></b></div><button class="btn full" id="co" type="button">Оформить заказ</button></div></div></div>
 
 <div class="ov c" id="lg" hidden><div class="pn"><div class="dh"><b id="lt" style="font-size:20px"></b><button class="x" id="lx" type="button" aria-label="Закрыть">✕</button></div><div id="lb"></div></div></div>
 <script>
@@ -358,6 +358,7 @@ function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
 $('doneClose').addEventListener('click',function(){$('done').hidden=true;});
+$('doneMax').addEventListener('click',function(){if(MAXLINK&&/^https:\/\//.test(MAXLINK))window.open(MAXLINK,'_blank','noopener');});
 $('doneOk').addEventListener('click',function(){$('done').hidden=true;});
 $('done').addEventListener('click',function(e){if(e.target===$('done'))$('done').hidden=true;});
 var phoneInput=$('phone');
@@ -464,6 +465,7 @@ var result=await response.json();
 if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось сохранить заявку');
 var id=result.publicId;
 // Сначала показываем подтверждение: локальная история не должна мешать приёму заказа.
+$('doneTelegram').href='https://t.me/'+TG;$('doneMax').disabled=!(MAXLINK&&/^https:\/\//.test(MAXLINK));$('doneMax').textContent=$('doneMax').disabled?'MAX — ссылка скоро появится':'Продолжить в MAX';
 $('dtt').textContent='Заказ принят!';
 $('dn').textContent='Заявка сохранена. Мы уже получили её в рабочую систему и Telegram и свяжемся с вами для подтверждения заказа.';
 $('done').hidden=false;
