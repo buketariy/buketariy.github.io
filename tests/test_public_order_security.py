@@ -158,7 +158,7 @@ class PublicOrderSecurityTests(unittest.TestCase):
 
     def test_admin_launch_check_displays_missing_triggers_and_indexes(self):
         admin = (ROOT / "admin" / "index.html").read_text(encoding="utf-8")
-        system_check = admin[admin.indexOf("async function loadSystemCheck()"):] if False else admin[admin.index("async function loadSystemCheck()"):]
+        system_check = admin[admin.index("async function loadSystemCheck()"): ]
         self.assertIn("d.missingTriggers", system_check)
         self.assertIn("d.missingIndexes", system_check)
         self.assertIn("триггер ", system_check)
