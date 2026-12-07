@@ -91,10 +91,10 @@ class PublicOrderSecurityTests(unittest.TestCase):
         )
 
     def test_order_composition_and_price_changes_are_audited(self):
-        self.assertIn('"item_added"', WORKER)
-        self.assertIn('"price_confirmed"', WORKER)
-        self.assertIn('"comment_reviewed"', WORKER)
-        self.assertIn('"status_changed"', WORKER)
+        self.assertIn("'item_added'", WORKER)
+        self.assertIn("'price_confirmed'", WORKER)
+        self.assertIn("'comment_reviewed'", WORKER)
+        self.assertIn("'status_changed'", WORKER)
         self.assertIn("actor_employee_id,actor_name", WORKER)
 
     def test_all_admin_mutations_have_a_central_origin_guard(self):
