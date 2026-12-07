@@ -104,6 +104,32 @@ class D1SchemaTests(unittest.TestCase):
         self.assertEqual(remaining, 8)
         self.assertEqual(ledger_balance, 8)
 
+    def test_order_deduction_is_unique_and_failed_batch_rolls_back_stock(self):
+        self.db.execute(
+            "INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id) "
+            "VALUES(1,1,'consumption',-2,100,1)"
+        )
+        self.db.execute(
+            "INSERT INTO inventory_order_deductions(order_id,deduction_status) VALUES(1,'deducted')"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.db:
+                self.db.execute(
+                    "INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id) "
+                    "VALUES(1,1,'consumption',-1,100,1)"
+                )
+                self.db.execute(
+                    "INSERT INTO inventory_order_deductions(order_id,deduction_status) VALUES(1,'deducted')"
+                )
+        remaining = self.db.execute(
+            "SELECT qty_remaining FROM inventory_batches WHERE id=1"
+        ).fetchone()[0]
+        consumed = self.db.execute(
+            "SELECT SUM(-qty_delta) FROM inventory_movements WHERE order_id=1 AND movement_type='consumption'"
+        ).fetchone()[0]
+        self.assertEqual(remaining, 8)
+        self.assertEqual(consumed, 2)
+
     def test_insufficient_or_unlinked_consumption_is_rejected(self):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
