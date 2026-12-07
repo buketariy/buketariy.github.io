@@ -296,6 +296,7 @@ footer{border-top-color:rgba(143,105,78,.13)}
 <div class="ov c" id="lg" hidden><div class="pn"><div class="dh"><b id="lt" style="font-size:20px"></b><button class="x" id="lx" type="button" aria-label="Закрыть">✕</button></div><div id="lb"></div></div></div>
 <script>
 var TG="buketarii_tomsk"; // ник в Telegram без @, создайте и впишите свой
+var lastCreatedOrderId="";
 var MAXLINK=""; // ссылка на профиль в MAX, например https://max.ru/u/...
 var LEGAL={op:"",addr:"",email:"",seller:"",sellerid:"",term:"",place:""}; // заполните реквизиты, пустое подсвечивается жёлтым
 var P=[
@@ -358,7 +359,9 @@ function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
 $('doneClose').addEventListener('click',function(){$('done').hidden=true;});
-$('doneMax').addEventListener('click',function(){if(MAXLINK&&/^https:\/\//.test(MAXLINK))window.open(MAXLINK,'_blank','noopener');});
+function recordChannelChoice(channel){if(!lastCreatedOrderId)return;fetch('/api/orders/'+encodeURIComponent(lastCreatedOrderId)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:channel})}).catch(function(err){console.warn('Не удалось сохранить выбранный канал связи:',err);});}
+$('doneTelegram').addEventListener('click',function(){recordChannelChoice('telegram');});
+$('doneMax').addEventListener('click',function(){if(MAXLINK&&/^https:\/\//.test(MAXLINK)){recordChannelChoice('max');window.open(MAXLINK,'_blank','noopener');}});
 $('doneOk').addEventListener('click',function(){$('done').hidden=true;});
 $('done').addEventListener('click',function(e){if(e.target===$('done'))$('done').hidden=true;});
 var phoneInput=$('phone');
@@ -464,6 +467,7 @@ items:items
 var result=await response.json();
 if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось сохранить заявку');
 var id=result.publicId;
+lastCreatedOrderId=id;
 // Сначала показываем подтверждение: локальная история не должна мешать приёму заказа.
 $('doneTelegram').href='https://t.me/'+TG;$('doneMax').disabled=!(MAXLINK&&/^https:\/\//.test(MAXLINK));$('doneMax').textContent=$('doneMax').disabled?'MAX — ссылка скоро появится':'Продолжить в MAX';
 $('dtt').textContent='Заказ принят!';
