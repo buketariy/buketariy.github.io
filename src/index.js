@@ -688,7 +688,7 @@ export default {
       normalizedItems.push({ productName, quantity, unitPrice, lineTotal, source:"catalog", priceConfirmed:true });
     }
 
-    const freeTextOrder=[...new Set([orderDescription,customerComment].map(value=>value.trim()).filter(Boolean))].join("\n");
+    const freeTextOrder=[...new Set([...(items.length?[]:[orderDescription]),customerComment].map(value=>value.trim()).filter(Boolean))].join("\n");
     const parsedComment=parseFlowerRequests(freeTextOrder);
     if(parsedComment.items.some(item=>item.quantity>1000)||normalizedItems.length+parsedComment.items.length>50){
       return json({ok:false,error:"В заказе не должно быть больше 50 позиций, а количество одной позиции не должно превышать 1000. Уточните состав заказа."},400);
