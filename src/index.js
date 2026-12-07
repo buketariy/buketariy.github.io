@@ -47,10 +47,11 @@ function parseFlowerRequests(comment) {
   const flower=flowerFor(words[i][0]);
   if(!flower||ranges.some(([a,b])=>words[i].index>=a&&words[i].index<b))continue;
   let colorIndex=null;
-  if(words[i+1]&&colorFor(words[i+1][0]))colorIndex=i+1;
-  else if(words[i-1]&&colorFor(words[i-1][0]))colorIndex=i-1;
+  for(const candidate of [i+1,i-1,i+2,i-2]){
+   if(candidate>=0&&words[candidate]&&colorFor(words[candidate][0])){colorIndex=candidate;break;}
+  }
   let quantityIndex=null;
-  const candidates=colorIndex===null?[i+1,i-1]:(colorIndex>i?[colorIndex+1,i-1]:[i+1,i-2]);
+  const candidates=colorIndex===null?[i+1,i-1]:(Math.abs(colorIndex-i)===2?[i+1,i-1]:(colorIndex>i?[colorIndex+1,i-1]:[i+1,i-2]));
   quantityIndex=candidates.find(index=>index>=0&&words[index]&&/^[0-9]+$/.test(words[index][0]));
   if(quantityIndex===undefined)continue;
   const quantity=Number(words[quantityIndex][0]);
