@@ -183,6 +183,8 @@ async function adminRoute(request,env,url){
   return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin="+token+"; Path=/; Max-Age="+SESSION_TTL_SECONDS+"; HttpOnly; Secure; SameSite=Strict"}});
  }
  if(url.pathname==="/api/admin/logout"&&request.method==="POST"){if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"}});}
+ if(!["GET","HEAD","OPTIONS"].includes(request.method)&&!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+
  const session=await validAdminSession(request,env);if(!session)return json({ok:false,error:"Требуется вход администратора"},401);
 
  const role=session.role,today=tomskDate();
