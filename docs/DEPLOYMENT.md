@@ -61,7 +61,7 @@ To restore an export, prefer importing it into a new/empty D1 database and valid
 npx wrangler d1 execute <new-database-name> --remote --file=./backup.sql
 ```
 
-Do not run a full export against a live database with existing tables without a deliberate restore plan; duplicate schema/data can cause conflicts. For point-in-time recovery, use D1 Time Travel and select a known-good timestamp/bookmark:
+Do not run a full export against a live database with existing tables without a deliberate restore plan; duplicate schema/data can cause conflicts. For point-in-time recovery, D1 Time Travel is always enabled on supported production databases. Retention is 7 days on the Workers Free plan and 30 days on paid plans. Restore is destructive: it overwrites the live database, so verify the target timestamp and export a separate SQL backup first. Use D1 Time Travel and select a known-good timestamp/bookmark:
 
 ```bash
 npx wrangler d1 time-travel restore buketariy-orders --timestamp=<RFC3339-timestamp>
