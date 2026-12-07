@@ -107,5 +107,17 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertLess(login_route, guard_index)
         self.assertLess(guard_index, session_check)
 
+
+    def test_inventory_deduction_requires_every_recipe_and_commits_before_status_change(self):
+        status_route = WORKER[WORKER.index("const statusMatch=url.pathname.match"):]
+        missing_recipe_guard = 'if(missing.length)return json({ok:false,error:"Нельзя перевести заказ в работу: не настроена рецептура'
+        inventory_batch = 'if(statements.length)await env.DB.batch(statements);'
+        status_update = 'UPDATE orders SET status=?,updated_at=datetime'
+        self.assertIn(missing_recipe_guard, status_route)
+        self.assertIn('if(!(lines.results||[]).length)', status_route)
+        self.assertIn(inventory_batch, status_route)
+        self.assertLess(status_route.index(missing_recipe_guard), status_route.index(inventory_batch))
+        self.assertLess(status_route.index(inventory_batch), status_route.index(status_update))
+
 if __name__ == "__main__":
     unittest.main()
