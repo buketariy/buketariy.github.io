@@ -358,7 +358,7 @@ var chips=$('chips');
 ["День рождения","Признание в любви","8 Марта","14 Февраля","1 Сентября","День учителя","День матери","Свадьба","Рождение ребёнка"].forEach(function(t){var b=el('button','chip',t);b.type='button';b.onclick=function(){var c=$('cm');if(c.value.indexOf('Повод:')<0)c.value=('Повод: '+t+'. '+c.value).trim();location.hash='order'};chips.appendChild(b)});
 // ---- даты и кабинет на устройстве
 var LS="bk_cab";
-function ld(){try{var d=JSON.parse(localStorage.getItem(LS));return d&&d.o?d:{p:{},o:[]}}catch(e){return {p:{},o:[]}}}
+function ld(){try{var d=JSON.parse(localStorage.getItem(LS));if(!d||!Array.isArray(d.o))return {p:{},o:[]};var p=d.p&&typeof d.p==='object'?d.p:{};d.p=p.n?{n:String(p.n).slice(0,60),p:phoneDigits(p.p||'')}:{ };try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}return d}catch(e){return {p:{},o:[]}}}
 function sv(d){try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}}
 function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
