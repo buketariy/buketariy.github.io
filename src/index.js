@@ -820,6 +820,7 @@ async function handleRequest(request, env) {
     let totalAmount = 0;
     const normalizedItems = [];
     for (const item of items) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return json({ ok: false, error: "Invalid order item" }, 400);
       const productName = text(item.productName, 200);
       const quantity = item.quantity;
       const match = productName.match(/^(.*) \((M|L|15 шт|25 шт)\)$/);
