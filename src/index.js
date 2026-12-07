@@ -102,7 +102,7 @@ async function notifyTelegramOrder(env, order) {
     `Дата: ${order.deliveryDate}`,
     order.deliveryTime ? `Время: ${order.deliveryTime}` : "",
     order.customerComment ? `Комментарий: ${order.customerComment}` : "",
-    `Канал связи: ${order.channel === "telegram" ? "Telegram" : "MAX"}`,
+    `Канал связи: ${order.channel === "pending" ? "ещё не выбран" : order.channel === "telegram" ? "Telegram" : "MAX"}`,
     "",
     "Заявка сохранена в админ-панели."
   ].filter(Boolean);
@@ -755,7 +755,7 @@ export default {
     if (!customerName || !customerPhone || !orderDescription || !deliveryAddress || !deliveryDate) {
       return json({ ok: false, error: "Required order fields are missing" }, 400);
     }
-    if (!["telegram", "max"].includes(channel)) {
+    if (!["pending", "telegram", "max"].includes(channel)) {
       return json({ ok: false, error: "Invalid channel" }, 400);
     }
     if (!validInteger(totalAmount) || items.length > 50) {
