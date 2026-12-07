@@ -147,7 +147,7 @@ async function makePasswordHash(password){const salt=crypto.getRandomValues(new 
 async function verifyPassword(password,stored){try{const parts=stored.split(".");if(parts.length!==2)return false;const hash=await hashPassword(password,fromBase64url(parts[0]));return base64url(hash)===parts[1];}catch{return false;}}
 function tomskDate(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tomsk",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const p={};for(const x of parts)p[x.type]=x.value;return p.year+"-"+p.month+"-"+p.day;}
 async function validAdminSession(request,env){if(!env.ADMIN_SESSION_SECRET)return null;const cookie=request.headers.get("Cookie")||"";const match=cookie.match(/(?:^|; )buketariy_admin=([^;]+)/);if(!match)return null;const parts=match[1].split(".");if(parts.length!==2)return null;try{const payload=new TextDecoder().decode(fromBase64url(parts[0]));const p=payload.split(":");const role=p[0],employeeId=p[1],expiry=Number(p[2]);if(!["owner","employee"].includes(role)||!Number.isSafeInteger(expiry)||expiry<Math.floor(Date.now()/1000))return null;const expected=await signSession(payload,env.ADMIN_SESSION_SECRET);if(expected!==parts[1])return null;if(role==="owner")return {role:"owner",employeeId:null,name:"Главный администратор",onDuty:false};if(!/^\d+$/.test(employeeId))return null;const employee=await env.DB.prepare("SELECT id,name,is_active,duty_date FROM employees WHERE id=?").bind(Number(employeeId)).first();if(!employee||!employee.is_active)return null;return {role:"staff",employeeId:Number(employee.id),name:employee.name,onDuty:employee.duty_date===tomskDate()};}catch{return null;}}
-function sameOrigin(request,url){const origin=request.headers.get("Origin");return !origin||origin===url.origin;}
+function sameOrigin(request,url){const origin=request.headers.get("Origin");return Boolean(origin)&&origin===url.origin;}
 async function canAccessOrder(env,session,order){if(session.role==="owner")return true;if(session.onDuty)return true;return Number(order.assigned_employee_id)===session.employeeId;}
 async function adminRoute(request,env,url){
  if(!env.DB)return json({ok:false,error:"Database binding is not configured"},503);
@@ -215,8 +215,8 @@ async function adminRoute(request,env,url){
   const missingTables=requiredTables.filter(name=>!existing.has(name));
   const requiredColumns={orders:["order_description","recipient_phone","comment_parse_status","channel","public_id","updated_at"],order_items:["source","price_confirmed"],inventory_movements:["batch_id","actor_role","actor_employee_id","actor_name"],order_events:["actor_role","actor_employee_id","actor_name"],cash_transactions:["actor_role","actor_employee_id","actor_name","transaction_date","transaction_type","amount"]};
   const missingColumns=Object.entries(requiredColumns).flatMap(([table,columns])=>columns.filter(column=>existing.has(table)&&!new RegExp("\\b"+column+"\\b").test(existing.get(table))).map(column=>table+"."+column));
-  const secrets={adminPassword:Boolean(env.ADMIN_PASSWORD),sessionSecret:Boolean(env.ADMIN_SESSION_SECRET),telegramBotToken:Boolean(env.TELEGRAM_BOT_TOKEN),telegramChatId:Boolean(env.TELEGRAM_CHAT_ID)};
-  return json({ok:true,requiredTables,missingTables,missingColumns,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
+  const secrets={adminPassword:Boolean(env.ADMIN_PASSWORD),sessionSecret:Boolean(env.ADMIN_SESSION_SECRET),telegramBotToken:Boolean(env.TELEGRAM_BOT_TOKEN),telegramChatId:Boolean(env.TELEGRAM_CHAT_ID),turnstileSecret:Boolean(env.TURNSTILE_SECRET_KEY)};
+  return json({ok:true,requiredTables,missingTables,missingColumns,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,turnstileReady:secrets.turnstileSecret,adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
  }
  if(url.pathname==="/api/admin/alerts"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Центр сигналов доступен только главному администратору"},403);
@@ -665,8 +665,7 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
  return json({ok:false,error:"Not found"},404);
 }
 
-export default {
-  async fetch(request, env) {
+async function handleRequest(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health" && request.method === "GET") {
@@ -708,8 +707,7 @@ export default {
       return json({ ok: false, error: "Method not allowed" }, 405);
     }
 
-    const origin = request.headers.get("Origin");
-    if (origin && origin !== url.origin) {
+    if (!sameOrigin(request, url)) {
       return json({ ok: false, error: "Origin not allowed" }, 403);
     }
 
@@ -736,7 +734,35 @@ export default {
       return json({ ok: false, error: "Invalid JSON" }, 400);
     }
 
-    const customerName = text(body.customerName, 100);
+    if (body.website) return json({ ok: true, discarded: true }, 200);
+
+    if (!env.TURNSTILE_SECRET_KEY) return json({ ok: false, error: "Защита от автоматических заявок ещё не настроена" }, 503);
+    const turnstileToken = text(body.turnstileToken, 2048);
+    if (!turnstileToken) return json({ ok: false, error: "Подтвердите проверку безопасности" }, 403);
+    let turnstileResult;
+    try {
+      const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: turnstileToken, remoteip: request.headers.get("CF-Connecting-IP") || "" })
+      });
+      turnstileResult = await verifyResponse.json();
+    } catch {
+      return json({ ok: false, error: "Не удалось проверить защиту. Попробуйте ещё раз." }, 502);
+    }
+    if (!turnstileResult?.success || (turnstileResult.hostname && turnstileResult.hostname !== url.hostname)) {
+      return json({ ok: false, error: "Проверка безопасности не пройдена. Обновите проверку и повторите." }, 403);
+    }
+
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const ipDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const ipHash = Array.from(new Uint8Array(ipDigest), byte => byte.toString(16).padStart(2, "0")).join("");
+    const rateWindow = Math.floor(Date.now() / 60000);
+    const rateResult = await env.DB.prepare("INSERT INTO public_order_rate_limits(ip_hash,window_minute,request_count) VALUES(?,?,1) ON CONFLICT(ip_hash,window_minute) DO UPDATE SET request_count=request_count+1 WHERE request_count<5").bind(ipHash, rateWindow).run();
+    if (!rateResult.meta?.changes) return json({ ok: false, error: "Слишком много попыток. Подождите минуту и попробуйте снова." }, 429);
+    await env.DB.prepare("DELETE FROM public_order_rate_limits WHERE window_minute<?").bind(rateWindow - 2).run();
+
+    const customerName = text(body.customerName, 60);
     const customerPhoneRaw = text(body.customerPhone, 40);
     const phoneDigits = customerPhoneRaw.replace(/\D/g, "");
     const normalizedPhoneDigits =
@@ -758,17 +784,18 @@ export default {
     }
     const recipientPhone = recipientPhoneRaw ? "+7" + normalizedRecipientDigits : "";
     const orderDescription = text(body.orderDescription, 5000);
-    const deliveryAddress = text(body.deliveryAddress, 500);
-    const deliveryDate = text(body.deliveryDate, 20);
+    const deliveryAddress = text(body.deliveryAddress, 200);
+    const deliveryDate = text(body.deliveryDate, 10);
     const deliveryTime = text(body.deliveryTime, 80);
-    const customerComment = text(body.customerComment, 2000);
+    const customerComment = text(body.customerComment, 500);
+    const allowedDeliveryTimes = ["09:00–12:00", "12:00–15:00", "15:00–18:00", "18:00–21:00", "Точное время напишу в комментарии"];
     const channel = body.channel;
     const idempotencyKey = text(body.idempotencyKey, 100);
     if (idempotencyKey && !/^[A-Za-z0-9-]{16,100}$/.test(idempotencyKey)) return json({ ok: false, error: "Invalid idempotency key" }, 400);
     const totalAmount = body.totalAmount ?? 0;
     const items = Array.isArray(body.items) ? body.items : [];
 
-    if (!customerName || !customerPhone || !orderDescription || !deliveryAddress || !deliveryDate) {
+    if (!customerName || customerName.length > 60 || !customerPhone || !orderDescription || !deliveryAddress || deliveryAddress.length > 200 || customerComment.length > 500 || !deliveryDate || !allowedDeliveryTimes.includes(deliveryTime)) {
       return json({ ok: false, error: "Required order fields are missing" }, 400);
     }
     const validDeliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate) && !Number.isNaN(Date.parse(deliveryDate + "T00:00:00Z")) && new Date(deliveryDate + "T00:00:00Z").toISOString().slice(0,10) === deliveryDate;
@@ -855,6 +882,27 @@ export default {
       }
       console.error("Order creation transaction failed", { message: String(error?.message || error).slice(0, 300) });
       return json({ ok: false, error: "Could not save order" }, 500);
+    }
+  }
+
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Content-Security-Policy-Report-Only", "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' data: https:; font-src 'self' data: https:; style-src 'self' 'unsafe-inline' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return withSecurityHeaders(await handleRequest(request, env));
+    } catch (error) {
+      console.error("Unhandled Worker request error", { message: String(error?.message || error).slice(0, 250) });
+      return withSecurityHeaders(json({ ok: false, error: "Internal server error" }, 500));
     }
   }
 };
