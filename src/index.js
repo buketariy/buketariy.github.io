@@ -717,6 +717,8 @@ export default {
     const deliveryTime = text(body.deliveryTime, 80);
     const customerComment = text(body.customerComment, 2000);
     const channel = body.channel;
+    const idempotencyKey = text(body.idempotencyKey, 100);
+    if (idempotencyKey && !/^[A-Za-z0-9-]{16,100}$/.test(idempotencyKey)) return json({ ok: false, error: "Invalid idempotency key" }, 400);
     const totalAmount = body.totalAmount ?? 0;
     const items = Array.isArray(body.items) ? body.items : [];
 
@@ -751,7 +753,16 @@ export default {
     const commentItems=parsedComment.items.map(item=>({...item,unitPrice:0,lineTotal:0,source:"comment",priceConfirmed:false}));
     normalizedItems.push(...commentItems);
     const commentParseStatus=parsedComment.needsReview?"manual_review":(commentItems.length?"parsed":"not_applicable");
-    const publicId = "BK-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
+    let publicId;
+    if (idempotencyKey) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(idempotencyKey));
+      const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 24).toUpperCase();
+      publicId = "BK-" + hex;
+    } else {
+      publicId = "BK-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
+    }
+    const existingOrder = await env.DB.prepare("SELECT public_id FROM orders WHERE public_id=?").bind(publicId).first();
+    if (existingOrder) return json({ ok: true, publicId, saved: true, duplicate: true, telegramNotified: null }, 200);
 
     try {
       const statements = [
@@ -795,6 +806,12 @@ export default {
 
       return json({ ok: true, publicId, saved: true, telegramNotified }, 201);
     } catch (error) {
+      if (idempotencyKey) {
+        try {
+          const existing = await env.DB.prepare("SELECT public_id FROM orders WHERE public_id=?").bind(publicId).first();
+          if (existing) return json({ ok: true, publicId, saved: true, duplicate: true, telegramNotified: null }, 200);
+        } catch {}
+      }
       console.error("Order creation transaction failed", { message: String(error?.message || error).slice(0, 300) });
       return json({ ok: false, error: "Could not save order" }, 500);
     }
