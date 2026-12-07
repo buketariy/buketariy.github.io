@@ -162,7 +162,7 @@ async function adminRoute(request,env,url){
  if(url.pathname==="/api/admin/cashflow"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Денежный поток доступен только главному администратору"},403);
   const from=text(url.searchParams.get("from"),10),to=text(url.searchParams.get("to"),10);
-  if((from&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(from))||(to&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)))return json({ok:false,error:"Некорректный период"},400);
+  if((from&&!/^\d{4}-\d{2}-\d{2}$/.test(from))||(to&&!/^\d{4}-\d{2}-\d{2}$/.test(to)))return json({ok:false,error:"Некорректный период"},400);
   if(from&&to&&from>to)return json({ok:false,error:"Начало периода не может быть позже его окончания"},400);
   const clauses=[],params=[];
   if(from){clauses.push("t.transaction_date>=?");params.push(from);}
@@ -177,7 +177,7 @@ async function adminRoute(request,env,url){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const transactionDate=text(body.transactionDate,10),transactionType=text(body.transactionType,20),category=text(body.category,80)||"other",amount=Number(body.amount),paymentMethod=text(body.paymentMethod,20)||"other",note=text(body.note,500),orderPublicId=text(body.orderPublicId,40);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(transactionDate)||!["income","expense"].includes(transactionType)||!Number.isSafeInteger(amount)||amount<1||amount>100000000||!["cash","card","transfer","other"].includes(paymentMethod))return json({ok:false,error:"Проверьте дату, тип операции, сумму и способ оплаты"},400);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)||!["income","expense"].includes(transactionType)||!Number.isSafeInteger(amount)||amount<1||amount>100000000||!["cash","card","transfer","other"].includes(paymentMethod))return json({ok:false,error:"Проверьте дату, тип операции, сумму и способ оплаты"},400);
   let order=null;
   if(orderPublicId){order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(orderPublicId).first();if(!order)return json({ok:false,error:"Связанный заказ не найден"},404);}
   try{
@@ -186,7 +186,7 @@ async function adminRoute(request,env,url){
    return json({ok:true,saved:true,id:result.meta?.last_row_id||null});
   }catch(error){console.error("Cash transaction save failed",{message:String(error?.message||error).slice(0,250)});return json({ok:false,error:"Не удалось сохранить денежную операцию"},500);}
  }
- const cashDeleteMatch=url.pathname.match(/^\\/api\\/admin\\/cashflow\\/(\\d+)$/);
+ const cashDeleteMatch=url.pathname.match(/^\/api\/admin\/cashflow\/(\d+)$/);
  if(cashDeleteMatch&&request.method==="DELETE"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
