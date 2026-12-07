@@ -45,6 +45,27 @@ jobs:
           }
           console.log(`Passed ${cases.length} custom-order parser cases`);
           NODE
+      - name: Test duplicate order ID generation
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const { webcrypto } = require('node:crypto');
+          const source = fs.readFileSync('src/index.js', 'utf8');
+          const start = source.indexOf('async function publicOrderIdForKey(');
+          const end = source.indexOf('\n}\n', start) + 2;
+          if (start < 0 || end < 2) throw new Error('Order ID generator not found');
+          const makeId = new Function('crypto', 'TextEncoder', source.slice(start, end) + '; return publicOrderIdForKey;')(webcrypto, TextEncoder);
+          (async () => {
+            const first = await makeId('buketariy-test-order-key-0001');
+            const retry = await makeId('buketariy-test-order-key-0001');
+            const other = await makeId('buketariy-test-order-key-0002');
+            assert.equal(first, retry);
+            assert.notEqual(first, other);
+            assert.match(first, /^BK-[A-F0-9]{24}$/);
+            console.log('Idempotency key produces stable unique order IDs');
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
       - name: Test D1 migrations and inventory triggers
         run: python tests/test_d1_schema.py
       - name: Check storefront and admin scripts
