@@ -43,6 +43,8 @@ class D1SchemaTests(unittest.TestCase):
             );
         """)
         for migration in (
+            "0002_add_order_description.sql",
+            "0003_add_recipient_phone.sql",
             "0004_analytics_inventory.sql",
             "0005_atomic_inventory_movements.sql",
             "0006_custom_comment_items.sql",
