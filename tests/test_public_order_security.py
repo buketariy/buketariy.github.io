@@ -80,6 +80,23 @@ class PublicOrderSecurityTests(unittest.TestCase):
         admin = (ROOT / "admin" / "index.html").read_text(encoding="utf-8")
         self.assertIn('filter(([k])=>k===o.status||({new:["accepted","cancelled"],accepted:["in_progress","cancelled"],in_progress:["completed"],completed:[],cancelled:[]}[o.status]||[]).includes(k))', admin)
 
+
+    def test_repeating_current_order_status_is_idempotent(self):
+        status_route = WORKER[WORKER.index("const statusMatch=url.pathname.match"):]
+        same_status = 'if(body.status===order.status)return json({ok:true,updated:false});'
+        self.assertIn(same_status, status_route)
+        self.assertLess(
+            status_route.index(same_status),
+            status_route.index('INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES (?\'status_changed\''),
+        )
+
+    def test_order_composition_and_price_changes_are_audited(self):
+        self.assertIn('"item_added"', WORKER)
+        self.assertIn('"price_confirmed"', WORKER)
+        self.assertIn('"comment_reviewed"', WORKER)
+        self.assertIn('"status_changed"', WORKER)
+        self.assertIn("actor_employee_id,actor_name", WORKER)
+
     def test_all_admin_mutations_have_a_central_origin_guard(self):
         guard = 'if(!["GET","HEAD","OPTIONS"].includes(request.method)&&!sameOrigin(request,url))'
         self.assertIn(guard, WORKER)
