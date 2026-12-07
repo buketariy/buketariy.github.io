@@ -134,6 +134,9 @@ class PublicOrderSecurityTests(unittest.TestCase):
             "idx_inventory_movements_item_date",
             "idx_inventory_movements_order",
             "idx_inventory_recipes_product",
+            "idx_cash_transactions_date",
+            "idx_cash_transactions_order",
+            "idx_public_order_rate_limits_window",
             "idx_admin_login_rate_limits_window",
         ):
             self.assertIn(index, system_check)
