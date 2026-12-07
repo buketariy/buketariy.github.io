@@ -244,7 +244,7 @@ async function adminRoute(request,env,url){
   const missingTriggers=requiredTriggers.filter(name=>!existingTriggers.has(name));
   const indexRows=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index'").all();
   const existingIndexes=new Set((indexRows.results||[]).map(row=>row.name));
-  const requiredIndexes=["idx_inventory_batches_item_fifo","idx_inventory_movements_item_date","idx_inventory_movements_order","idx_inventory_recipes_product","idx_admin_login_rate_limits_window"];
+  const requiredIndexes=["idx_inventory_batches_item_fifo","idx_inventory_movements_item_date","idx_inventory_movements_order","idx_inventory_recipes_product","idx_cash_transactions_date","idx_cash_transactions_order","idx_public_order_rate_limits_window","idx_admin_login_rate_limits_window"];
   const missingIndexes=requiredIndexes.filter(name=>!existingIndexes.has(name));
   const secrets={adminPassword:Boolean(env.ADMIN_PASSWORD),sessionSecret:Boolean(env.ADMIN_SESSION_SECRET),telegramBotToken:Boolean(env.TELEGRAM_BOT_TOKEN),telegramChatId:Boolean(env.TELEGRAM_CHAT_ID),turnstileSecret:Boolean(env.TURNSTILE_SECRET_KEY)};
   return json({ok:true,requiredTables,missingTables,missingColumns,requiredTriggers,missingTriggers,requiredIndexes,missingIndexes,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0&&missingTriggers.length===0&&missingIndexes.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,turnstileReady:secrets.turnstileSecret,publicOrderIntakeEnabled:env.PUBLIC_ORDER_INTAKE_ENABLED==="true",adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
