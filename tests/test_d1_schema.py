@@ -52,6 +52,7 @@ class D1SchemaTests(unittest.TestCase):
             "0008_order_event_actor.sql",
             "0009_cash_transactions.sql",
             "0010_public_order_rate_limits.sql",
+            "0011_admin_login_rate_limits.sql",
         ):
             self.db.executescript((ROOT / "migrations" / migration).read_text(encoding="utf-8"))
         self.db.execute("INSERT INTO orders(public_id) VALUES('BK-TEST0001')")
@@ -150,6 +151,33 @@ class D1SchemaTests(unittest.TestCase):
         self.assertEqual(count, 2)
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO public_order_rate_limits(ip_hash,window_minute,request_count) VALUES(?,?,6)", ("b" * 64, 123))
+
+
+    def test_admin_login_rate_limit_storage(self):
+        digest = "c" * 64
+        for attempt in range(5):
+            self.db.execute(
+                "INSERT INTO admin_login_rate_limits(ip_hash,window_15m,request_count) VALUES(?,?,1) "
+                "ON CONFLICT(ip_hash,window_15m) DO UPDATE SET request_count=request_count+1 "
+                "WHERE request_count<5",
+                (digest, 900),
+            )
+        count = self.db.execute(
+            "SELECT request_count FROM admin_login_rate_limits WHERE ip_hash=? AND window_15m=?",
+            (digest, 900),
+        ).fetchone()[0]
+        self.assertEqual(count, 5)
+        self.db.execute(
+            "INSERT INTO admin_login_rate_limits(ip_hash,window_15m,request_count) VALUES(?,?,1) "
+            "ON CONFLICT(ip_hash,window_15m) DO UPDATE SET request_count=request_count+1 "
+            "WHERE request_count<5",
+            (digest, 900),
+        )
+        count_after_limit = self.db.execute(
+            "SELECT request_count FROM admin_login_rate_limits WHERE ip_hash=? AND window_15m=?",
+            (digest, 900),
+        ).fetchone()[0]
+        self.assertEqual(count_after_limit, 5)
 
     def test_cash_transactions_constraints(self):
         self.db.execute(
