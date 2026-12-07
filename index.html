@@ -415,6 +415,12 @@ cab();
 // ---- отправка
 function msgLinks(){var t="https://t.me/"+TG;$('ftg').href=t;if(MAXLINK&&/^https:\/\//.test(MAXLINK)){$('fmx').href=MAXLINK;$('fmx').hidden=false}}
 msgLinks();
+var fallbackOrderKey="";
+function orderIdempotencyKey(){
+ try{var key=sessionStorage.getItem('bk_order_idempotency');if(!key){key=crypto.randomUUID();sessionStorage.setItem('bk_order_idempotency',key);}return key;}
+ catch(e){if(!fallbackOrderKey)fallbackOrderKey=crypto.randomUUID();return fallbackOrderKey;}
+}
+function clearOrderIdempotencyKey(){try{sessionStorage.removeItem('bk_order_idempotency');}catch(e){}fallbackOrderKey="";}
 function saveLocalOrder(d,id){
 var x=ld();
 x.o.push({id:id,b:String(d.get('b')).split('\\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Принята'});
@@ -460,12 +466,14 @@ deliveryDate:d.get('d'),
 deliveryTime:d.get('t'),
 customerComment:d.get('c')||'',
 channel:'telegram',
+idempotencyKey:orderIdempotencyKey(),
 totalAmount:totalAmount,
 items:items
 })
 });
 var result=await response.json();
 if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось сохранить заявку');
+clearOrderIdempotencyKey();
 var id=result.publicId;
 lastCreatedOrderId=id;
 // Сначала показываем подтверждение: локальная история не должна мешать приёму заказа.
