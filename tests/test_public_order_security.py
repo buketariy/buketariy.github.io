@@ -87,7 +87,7 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertIn(same_status, status_route)
         self.assertLess(
             status_route.index(same_status),
-            status_route.index('INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES (?\'status_changed\''),
+            status_route.index("VALUES (?,'status_changed',"),
         )
 
     def test_order_composition_and_price_changes_are_audited(self):
