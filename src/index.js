@@ -352,6 +352,16 @@ async function adminRoute(request,env,url){
   const rows=await env.DB.prepare("SELECT r.id,r.product_name,r.item_id,r.quantity_per_item,i.name AS item_name,i.unit FROM inventory_recipes r JOIN inventory_items i ON i.id=r.item_id ORDER BY r.product_name,i.name").all();
   return json({ok:true,recipes:rows.results||[]});
  }
+ const recipeDeleteMatch=url.pathname.match(/^\/api\/admin\/inventory\/recipes\/(\d+)$/);
+ if(recipeDeleteMatch&&request.method==="DELETE"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  const recipeId=Number(recipeDeleteMatch[1]);
+  if(!Number.isSafeInteger(recipeId)||recipeId<1)return json({ok:false,error:"Некорректная рецептура"},400);
+  const result=await env.DB.prepare("DELETE FROM inventory_recipes WHERE id=?").bind(recipeId).run();
+  if(!result.meta?.changes)return json({ok:false,error:"Рецептура не найдена"},404);
+  return json({ok:true,deleted:true});
+ }
  if(url.pathname==="/api/admin/inventory/recipes"&&request.method==="POST"){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
@@ -518,7 +528,7 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
     }
     const planned=[],missing=[];
     for(const line of lines.results||[]){
-     const recipe=await env.DB.prepare("SELECT r.item_id,r.quantity_per_item,i.name AS item_name,i.unit FROM inventory_recipes r JOIN inventory_items i ON i.id=r.item_id WHERE r.product_name=? COLLATE NOCASE").bind(line.product_name).all();
+     const recipe=await env.DB.prepare("SELECT r.item_id,r.quantity_per_item,i.name AS item_name,i.unit FROM inventory_recipes r JOIN inventory_items i ON i.id=r.item_id WHERE lower(trim(r.product_name))=lower(trim(?))").bind(line.product_name).all();
      if(!recipe.results?.length){missing.push(line.product_name);continue;}
      for(const part of recipe.results)planned.push({lineId:line.id,productName:line.product_name,itemId:part.item_id,itemName:part.item_name,unit:part.unit,needed:Number(part.quantity_per_item)*Number(line.quantity)});
     }
