@@ -44,5 +44,15 @@ class PublicOrderSecurityTests(unittest.TestCase):
         )
 
 
+
+    def test_public_order_rate_limit_runs_before_turnstile_verification(self):
+        rate_limit = WORKER.index('INSERT INTO public_order_rate_limits')
+        turnstile_verify = WORKER.index('https://challenges.cloudflare.com/turnstile/v0/siteverify')
+        self.assertGreaterEqual(rate_limit, 0)
+        self.assertGreaterEqual(turnstile_verify, 0)
+        self.assertLess(rate_limit, turnstile_verify)
+        self.assertIn('request_count<5', WORKER)
+        self.assertIn('SHA-256', WORKER)
+
 if __name__ == "__main__":
     unittest.main()
