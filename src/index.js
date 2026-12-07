@@ -198,6 +198,16 @@ async function adminRoute(request,env,url){
   return json({ok:true,deleted:true});
  }
 
+ if(url.pathname==="/api/admin/alerts"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Центр сигналов доступен только главному администратору"},403);
+  const reviewOrders=await env.DB.prepare("SELECT public_id,customer_name,status,created_at,order_description FROM orders WHERE status NOT IN ('completed','cancelled') AND comment_parse_status='manual_review' ORDER BY created_at DESC LIMIT 50").all();
+  const unpricedItems=await env.DB.prepare("SELECT o.public_id,o.customer_name,o.status,o.created_at,COUNT(*) AS items_count,GROUP_CONCAT(oi.product_name,', ') AS items FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.status NOT IN ('completed','cancelled') AND oi.price_confirmed=0 GROUP BY o.id ORDER BY o.created_at DESC LIMIT 50").all();
+  const missingRecipes=await env.DB.prepare("SELECT o.public_id,o.customer_name,o.status,oi.product_name FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.status NOT IN ('completed','cancelled') AND NOT EXISTS(SELECT 1 FROM inventory_recipes r WHERE lower(trim(r.product_name))=lower(trim(oi.product_name))) GROUP BY o.id,oi.product_name ORDER BY o.created_at DESC LIMIT 100").all();
+  const staleOrders=await env.DB.prepare("SELECT public_id,customer_name,status,updated_at,delivery_date FROM orders WHERE status NOT IN ('completed','cancelled') AND updated_at<datetime('now','-24 hours') ORDER BY updated_at ASC LIMIT 50").all();
+  const overdueDeliveries=await env.DB.prepare("SELECT public_id,customer_name,status,delivery_date,delivery_time,delivery_address FROM orders WHERE status NOT IN ('completed','cancelled') AND delivery_date<>'' AND date(delivery_date)<date('now','+7 hours') ORDER BY delivery_date ASC LIMIT 50").all();
+  const lowStock=await env.DB.prepare("SELECT i.id,i.name,i.unit,i.min_stock,COALESCE(SUM(b.qty_remaining),0) AS stock_qty FROM inventory_items i LEFT JOIN inventory_batches b ON b.item_id=i.id WHERE i.is_active=1 GROUP BY i.id HAVING COALESCE(SUM(b.qty_remaining),0)<=i.min_stock ORDER BY (i.min_stock-COALESCE(SUM(b.qty_remaining),0)) DESC,i.name LIMIT 100").all();
+  return json({ok:true,reviewOrders:reviewOrders.results||[],unpricedItems:unpricedItems.results||[],missingRecipes:missingRecipes.results||[],staleOrders:staleOrders.results||[],overdueDeliveries:overdueDeliveries.results||[],lowStock:lowStock.results||[]});
+ }
  if(url.pathname==="/api/admin/telegram-test"&&request.method==="POST"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   if(role!=="owner")return json({ok:false,error:"Только главный администратор может проверять Telegram"},403);
