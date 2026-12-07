@@ -47,7 +47,7 @@ npx wrangler secret put TELEGRAM_CHAT_ID
 npx wrangler secret put TURNSTILE_SECRET_KEY
 ```
 
-The launch check verifies that these bindings are present. The public order endpoint refuses submissions until Turnstile is configured. It cannot verify that the Telegram bot can actually deliver a message; place a test order after configuration.
+The launch check verifies that these bindings are present. The public order endpoint refuses submissions until Turnstile is configured. If a real bot token has ever appeared in a commit, issue, screenshot, or public message, revoke it with `/revoke` in `@BotFather` first, then set the replacement as `TELEGRAM_BOT_TOKEN`. Do not assume deleting the value from the latest file removes it from Git history. It cannot verify that the Telegram bot can actually deliver a message; place a test order after configuration.
 
 ## Backup and recovery
 
