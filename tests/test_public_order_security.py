@@ -68,17 +68,17 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertIn('"admin_login_rate_limits"', WORKER)
 
 
-    def test_order_status_transitions_are_forward_only_and_cancel_before_work(self):
+    def test_order_status_transitions_allow_cancellation_with_inventory_reconciliation(self):
         status_route = WORKER[WORKER.index("const statusMatch=url.pathname.match"):]
         self.assertIn('new:["accepted","cancelled"]', status_route)
         self.assertIn('accepted:["in_progress","cancelled"]', status_route)
-        self.assertIn('in_progress:["completed"]', status_route)
+        self.assertIn('in_progress:["completed","cancelled"]', status_route)
         self.assertIn('completed:[],cancelled:[]', status_route)
         self.assertIn("Недопустимый переход статуса", status_route)
 
     def test_admin_status_dropdown_only_shows_server_allowed_transitions(self):
         admin = (ROOT / "admin" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('filter(([k])=>k===o.status||({new:["accepted","cancelled"],accepted:["in_progress","cancelled"],in_progress:["completed"],completed:[],cancelled:[]}[o.status]||[]).includes(k))', admin)
+        self.assertIn('filter(([k])=>k===o.status||({new:["accepted","cancelled"],accepted:["in_progress","cancelled"],in_progress:["completed","cancelled"],completed:[],cancelled:[]}[o.status]||[]).includes(k))', admin)
 
 
     def test_repeating_current_order_status_is_idempotent(self):
