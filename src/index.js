@@ -238,8 +238,16 @@ async function adminRoute(request,env,url){
   const missingTables=requiredTables.filter(name=>!existing.has(name));
   const requiredColumns={orders:["order_description","recipient_phone","comment_parse_status","channel","public_id","updated_at"],order_items:["source","price_confirmed"],inventory_movements:["batch_id","actor_role","actor_employee_id","actor_name"],order_events:["actor_role","actor_employee_id","actor_name"],cash_transactions:["actor_role","actor_employee_id","actor_name","transaction_date","transaction_type","amount"]};
   const missingColumns=Object.entries(requiredColumns).flatMap(([table,columns])=>columns.filter(column=>existing.has(table)&&!new RegExp("\\b"+column+"\\b").test(existing.get(table))).map(column=>table+"."+column));
+  const triggerRows=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all();
+  const existingTriggers=new Set((triggerRows.results||[]).map(row=>row.name));
+  const requiredTriggers=["trg_inventory_return_limit","trg_inventory_consume_guard","trg_inventory_consume_balance","trg_inventory_return_balance","trg_inventory_return_batch_guard"];
+  const missingTriggers=requiredTriggers.filter(name=>!existingTriggers.has(name));
+  const indexRows=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index'").all();
+  const existingIndexes=new Set((indexRows.results||[]).map(row=>row.name));
+  const requiredIndexes=["idx_inventory_batches_item_fifo","idx_inventory_movements_item_date","idx_inventory_movements_order","idx_inventory_recipes_product","idx_admin_login_rate_limits_window"];
+  const missingIndexes=requiredIndexes.filter(name=>!existingIndexes.has(name));
   const secrets={adminPassword:Boolean(env.ADMIN_PASSWORD),sessionSecret:Boolean(env.ADMIN_SESSION_SECRET),telegramBotToken:Boolean(env.TELEGRAM_BOT_TOKEN),telegramChatId:Boolean(env.TELEGRAM_CHAT_ID),turnstileSecret:Boolean(env.TURNSTILE_SECRET_KEY)};
-  return json({ok:true,requiredTables,missingTables,missingColumns,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,turnstileReady:secrets.turnstileSecret,publicOrderIntakeEnabled:env.PUBLIC_ORDER_INTAKE_ENABLED==="true",adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
+  return json({ok:true,requiredTables,missingTables,missingColumns,requiredTriggers,missingTriggers,requiredIndexes,missingIndexes,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0&&missingTriggers.length===0&&missingIndexes.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,turnstileReady:secrets.turnstileSecret,publicOrderIntakeEnabled:env.PUBLIC_ORDER_INTAKE_ENABLED==="true",adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
  }
  if(url.pathname==="/api/admin/alerts"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Центр сигналов доступен только главному администратору"},403);
