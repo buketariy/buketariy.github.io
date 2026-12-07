@@ -67,5 +67,16 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertIn('Request too large', WORKER)
         self.assertIn('"admin_login_rate_limits"', WORKER)
 
+
+    def test_all_admin_mutations_have_a_central_origin_guard(self):
+        guard = 'if(!["GET","HEAD","OPTIONS"].includes(request.method)&&!sameOrigin(request,url))'
+        self.assertIn(guard, WORKER)
+        admin_route = WORKER.index("async function adminRoute")
+        login_route = WORKER.index('if(url.pathname==="/api/admin/login"', admin_route)
+        session_check = WORKER.index("const session=await validAdminSession", admin_route)
+        guard_index = WORKER.index(guard, admin_route)
+        self.assertLess(login_route, guard_index)
+        self.assertLess(guard_index, session_check)
+
 if __name__ == "__main__":
     unittest.main()
