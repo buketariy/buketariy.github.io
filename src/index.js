@@ -327,7 +327,7 @@ async function adminRoute(request,env,url){
     statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,'return',?,?,?,?, 'owner',NULL,'Главный администратор')").bind(itemId,row.batch_id,qty,row.unit_cost,order.id,note||"Возврат пригодного материала по заказу "+orderPublicId));
    }
    statements.push(env.DB.prepare("UPDATE inventory_order_deductions SET deduction_status=CASE WHEN NOT EXISTS (SELECT 1 FROM inventory_movements m WHERE m.order_id=? AND m.batch_id IS NOT NULL AND m.movement_type IN ('consumption','return') GROUP BY m.batch_id HAVING SUM(CASE WHEN m.movement_type='consumption' THEN -m.qty_delta WHEN m.movement_type='return' THEN -m.qty_delta ELSE 0 END)>0.00000001) THEN 'returned' ELSE 'partial' END,updated_at=datetime('now') WHERE order_id=?").bind(order.id,order.id));
-   statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description) VALUES(?,'inventory_return',?)").bind(order.id,"Возвращено материала: "+quantity+" ед. · "+(note||"Пригодный материал")));
+   statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'inventory_return',?,?,?,?)").bind(order.id,"Возвращено материала: "+quantity+" ед. · "+(note||"Пригодный материал"),session.role,session.employeeId,session.name));
    await env.DB.batch(statements);
    return json({ok:true,returned:true});
   }
@@ -390,7 +390,7 @@ async function adminRoute(request,env,url){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   const id=Number(employeeMatch[1]);const employee=await env.DB.prepare("SELECT id,name FROM employees WHERE id=?").bind(id).first();if(!employee)return json({ok:false,error:"Сотрудник не найден"},404);
   await env.DB.batch([
-   env.DB.prepare("INSERT INTO order_events (order_id,event_type,description) SELECT id,'assigned',? FROM orders WHERE assigned_employee_id=?").bind("Ответственный снят: сотрудник удалён ("+employee.name+")",id),
+   env.DB.prepare("INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) SELECT id,'assigned',?,'owner',NULL,? FROM orders WHERE assigned_employee_id=?").bind("Ответственный снят: сотрудник удалён ("+employee.name+")",session.name,id),
    env.DB.prepare("UPDATE orders SET assigned_employee_id=NULL,assigned_to='',updated_at=datetime('now') WHERE assigned_employee_id=?").bind(id),
    env.DB.prepare("DELETE FROM employees WHERE id=?").bind(id)
   ]);
@@ -448,7 +448,7 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
   await env.DB.batch([
    env.DB.prepare("INSERT INTO order_items(order_id,product_name,quantity,unit_price,line_total,source,price_confirmed) VALUES(?,?,?,?,?,'admin',1)").bind(order.id,productName,quantity,unitPrice,lineTotal),
    env.DB.prepare("UPDATE orders SET total_amount=total_amount+?,updated_at=datetime('now') WHERE id=?").bind(lineTotal,order.id),
-   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'item_added',?,'staff',?,?)").bind(order.id,"Добавлена позиция: "+productName+" × "+quantity+" · "+lineTotal+" ₽",session.employeeId,session.name)
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'item_added',?,?,?,?)").bind(order.id,"Добавлена позиция: "+productName+" × "+quantity+" · "+lineTotal+" ₽",session.role,session.employeeId,session.name)
   ]);
   return json({ok:true,added:true,lineTotal});
  }
@@ -469,7 +469,7 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
   await env.DB.batch([
    env.DB.prepare("UPDATE order_items SET unit_price=?,line_total=?,price_confirmed=1 WHERE id=? AND order_id=?").bind(unitPrice,lineTotal,item.id,order.id),
    env.DB.prepare("UPDATE orders SET total_amount=total_amount+?,updated_at=datetime('now') WHERE id=?").bind(lineTotal-Number(item.line_total||0),order.id),
-   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'price_confirmed',?,'staff',?,?)").bind(order.id,"Подтверждена цена позиции: "+item.quantity+" × "+unitPrice+" ₽ = "+lineTotal+" ₽",session.employeeId,session.name)
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'price_confirmed',?,?,?,?)").bind(order.id,"Подтверждена цена позиции: "+item.quantity+" × "+unitPrice+" ₽ = "+lineTotal+" ₽",session.role,session.employeeId,session.name)
   ]);
   return json({ok:true,confirmed:true,lineTotal});
  }
@@ -482,7 +482,7 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
   if(!["new","accepted"].includes(order.status)||order.comment_parse_status!=="manual_review")return json({ok:false,error:"Ручная проверка сейчас недоступна"},409);
   await env.DB.batch([
    env.DB.prepare("UPDATE orders SET comment_parse_status='reviewed',updated_at=datetime('now') WHERE id=?").bind(order.id),
-   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'comment_reviewed',?,'staff',?,?)").bind(order.id,session.name+" отметил комментарий как проверенный",session.employeeId,session.name)
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'comment_reviewed',?,?,?,?)").bind(order.id,session.name+" отметил комментарий как проверенный",session.role,session.employeeId,session.name)
   ]);
   return json({ok:true,reviewed:true});
  }
@@ -491,7 +491,7 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const type=text(body.contactType,30),note=text(body.note,2000);if(!["call","message","meeting","other"].includes(type)||!note)return json({ok:false,error:"Укажите тип контакта и результат общения"},400);
   const order=await env.DB.prepare("SELECT id,assigned_employee_id FROM orders WHERE public_id=?").bind(contactMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
-  const labels={call:"Звонок",message:"Сообщение",meeting:"Встреча",other:"Другое"};await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES (?,'contact',?,'staff',?,?)").bind(order.id,session.name+" · "+labels[type]+": "+note,session.employeeId,session.name).run();return json({ok:true,saved:true});
+  const labels={call:"Звонок",message:"Сообщение",meeting:"Встреча",other:"Другое"};await env.DB.prepare("INSERT INTO order_events (order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES (?,'contact',?,?,?,?)").bind(order.id,session.name+" · "+labels[type]+": "+note,session.role,session.employeeId,session.name).run();return json({ok:true,saved:true});
  }
  const deleteMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
  if(deleteMatch&&request.method==="DELETE"){
@@ -598,7 +598,7 @@ export default {
         if (!order) return json({ ok: false, error: "Order not found" }, 404);
         await env.DB.prepare("UPDATE orders SET channel = ?, updated_at = datetime('now') WHERE id = ?")
           .bind(update.channel, order.id).run();
-        await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description) VALUES (?, 'channel_selected', ?)")
+        await env.DB.prepare("INSERT INTO order_events (order_id, event_type, description, actor_role, actor_employee_id, actor_name) VALUES (?, 'channel_selected', ?, 'customer', NULL, 'Клиент')")
           .bind(order.id, "Клиент выбрал канал: " + update.channel).run();
         return json({ ok: true, updated: true });
       } catch {
