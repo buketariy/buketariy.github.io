@@ -119,10 +119,6 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertLess(status_route.index(missing_recipe_guard), status_route.index(inventory_batch))
         self.assertLess(status_route.index(inventory_batch), status_route.index(status_update))
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_system_check_requires_inventory_triggers_and_indexes(self):
         system_check = WORKER[WORKER.index('if(url.pathname==="/api/admin/system-check"'):WORKER.index('if(url.pathname==="/api/admin/alerts"')]
         for trigger in (
@@ -143,3 +139,7 @@ if __name__ == "__main__":
             self.assertIn(index, system_check)
         self.assertIn("missingTriggers.length===0", system_check)
         self.assertIn("missingIndexes.length===0", system_check)
+
+
+if __name__ == "__main__":
+    unittest.main()
