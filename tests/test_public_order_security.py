@@ -68,6 +68,14 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertIn('"admin_login_rate_limits"', WORKER)
 
 
+    def test_order_status_transitions_are_forward_only_and_cancel_before_work(self):
+        status_route = WORKER[WORKER.index("const statusMatch=url.pathname.match"):]
+        self.assertIn('new:["accepted","cancelled"]', status_route)
+        self.assertIn('accepted:["in_progress","cancelled"]', status_route)
+        self.assertIn('in_progress:["completed"]', status_route)
+        self.assertIn('completed:[],cancelled:[]', status_route)
+        self.assertIn("Недопустимый переход статуса", status_route)
+
     def test_all_admin_mutations_have_a_central_origin_guard(self):
         guard = 'if(!["GET","HEAD","OPTIONS"].includes(request.method)&&!sameOrigin(request,url))'
         self.assertIn(guard, WORKER)
