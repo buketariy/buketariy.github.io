@@ -224,7 +224,7 @@ async function adminRoute(request,env,url){
   const requiredColumns={orders:["order_description","recipient_phone","comment_parse_status","channel","public_id","updated_at"],order_items:["source","price_confirmed"],inventory_movements:["batch_id","actor_role","actor_employee_id","actor_name"],order_events:["actor_role","actor_employee_id","actor_name"],cash_transactions:["actor_role","actor_employee_id","actor_name","transaction_date","transaction_type","amount"]};
   const missingColumns=Object.entries(requiredColumns).flatMap(([table,columns])=>columns.filter(column=>existing.has(table)&&!new RegExp("\\b"+column+"\\b").test(existing.get(table))).map(column=>table+"."+column));
   const secrets={adminPassword:Boolean(env.ADMIN_PASSWORD),sessionSecret:Boolean(env.ADMIN_SESSION_SECRET),telegramBotToken:Boolean(env.TELEGRAM_BOT_TOKEN),telegramChatId:Boolean(env.TELEGRAM_CHAT_ID),turnstileSecret:Boolean(env.TURNSTILE_SECRET_KEY)};
-  return json({ok:true,requiredTables,missingTables,missingColumns,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,turnstileReady:secrets.turnstileSecret,adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
+  return json({ok:true,requiredTables,missingTables,missingColumns,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,turnstileReady:secrets.turnstileSecret,publicOrderIntakeEnabled:env.PUBLIC_ORDER_INTAKE_ENABLED==="true",adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
  }
  if(url.pathname==="/api/admin/alerts"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Центр сигналов доступен только главному администратору"},403);
@@ -721,6 +721,9 @@ async function handleRequest(request, env) {
 
     if (!env.DB) {
       return json({ ok: false, error: "Database binding DB is not configured" }, 503);
+    }
+    if (env.PUBLIC_ORDER_INTAKE_ENABLED !== "true") {
+      return json({ ok: false, error: "Приём заявок временно отключён до завершения настройки и проверки безопасности." }, 503);
     }
 
     const contentType = request.headers.get("Content-Type") || "";
