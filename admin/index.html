@@ -104,7 +104,7 @@ header{padding:8px 0 14px}
 </section>
 <section id="dashboard" class="hidden"><aside class="admin-sidebar" aria-label="Навигация админки">
 <div class="sidebar-brand"><span class="sidebar-mark">✿</span><span>БУКЕТАРИЙ</span><small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></div>
-<nav class="sidebar-nav"><a class="active" href="#ordersPanel"><span>⌂</span>Обзор и заказы</a><a href="#ordersPanel"><span>▤</span>Заказы</a><a id="analyticsNavLink" href="#analyticsPanel"><span>▥</span>Аналитика</a><a id="inventoryNavLink" href="#inventoryPanel"><span>▦</span>Склад</a><a id="employeeNavLink" href="#employeePanel"><span>♙</span>Сотрудники</a></nav>
+<nav class="sidebar-nav"><a class="active" href="#ordersPanel"><span>⌂</span>Обзор и заказы</a><a href="#ordersPanel"><span>▤</span>Заказы</a><a id="analyticsNavLink" href="#analyticsPanel"><span>▥</span>Аналитика</a><a id="inventoryNavLink" href="#inventoryPanel"><span>▦</span>Склад</a><a id="cashflowNavLink" href="#cashflowPanel"><span>₽</span>Деньги</a><a id="employeeNavLink" href="#employeePanel"><span>♙</span>Сотрудники</a></nav>
 <div class="sidebar-note">Цветы с заботой<br><small>Томск · Букетарий</small></div>
 </aside><div class="admin-main">
 <div class="admin-main">
@@ -231,6 +231,26 @@ header{padding:8px 0 14px}
  <div class="sub">Последние 100 складских операций. Закупки и списания показаны по стоимости партий; возвраты уменьшают фактическое потребление.</div>
  <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Материал</th><th>Операция</th><th>Количество</th><th>Стоимость</th><th>Кто оформил</th><th>Заказ / примечание</th></tr></thead><tbody id="inventoryMovementRows"></tbody></table></div>
  <p class="muted">Списание происходит при переводе заказа в статус «В работе». Для каждой позиции заказа заранее настройте рецептуру. Для индивидуального заказа без каталожных строк система использует описание заказа как название позиции — укажите это же название в рецептуре. Перед списанием проверяется достаточность остатков.</p>
+</div>
+<div id="cashflowPanel" class="panel hidden">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Денежный поток</h2><div class="sub">Фактические поступления и выплаты, внесённые вручную</div></div><button id="cashflowRefresh" class="btn secondary">Обновить</button></div>
+ <div class="toolbar" style="grid-template-columns:1fr 1fr auto"><div class="field"><label>С даты</label><input id="cashFrom" type="date"></div><div class="field"><label>По дату</label><input id="cashTo" type="date"></div><button id="cashFilter" class="btn">Применить</button></div>
+ <p id="cashflowError" class="error"></p>
+ <div class="stats"><div class="stat"><span class="sub">Поступления</span><strong id="cashIncome">—</strong></div><div class="stat"><span class="sub">Выплаты</span><strong id="cashExpense">—</strong></div><div class="stat"><span class="sub">Чистый поток</span><strong id="cashNet">—</strong></div></div>
+ <h3>Добавить денежную операцию</h3>
+ <form id="cashflowForm" class="employee-form">
+  <div class="field"><label>Дата операции</label><input id="cashDate" type="date" required></div>
+  <div class="field"><label>Тип</label><select id="cashType"><option value="income">Поступление</option><option value="expense">Выплата</option></select></div>
+  <div class="field"><label>Категория</label><input id="cashCategory" maxlength="80" required placeholder="Оплата заказа / закупка / аренда"></div>
+  <div class="field"><label>Сумма, ₽</label><input id="cashAmount" type="number" min="1" max="100000000" step="1" required></div>
+  <div class="field"><label>Способ оплаты</label><select id="cashMethod"><option value="cash">Наличные</option><option value="card">Карта</option><option value="transfer">Перевод</option><option value="other">Другое</option></select></div>
+  <div class="field"><label>Номер заказа (необязательно)</label><input id="cashOrder" maxlength="40" placeholder="BK-XXXXXXXXXX"></div>
+  <div class="field"><label>Комментарий</label><input id="cashNote" maxlength="500" placeholder="Краткое пояснение"></div>
+  <button class="btn" type="submit">Сохранить операцию</button>
+ </form>
+ <p class="muted">Это отдельный ручной кассовый журнал. Он не подменяет выручку завершённых заказов и складскую себестоимость: заносите только реальные поступления и выплаты. Если связать операцию с заказом, она появится и в его истории.</p>
+ <h3>Операции</h3>
+ <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Тип</th><th>Категория</th><th>Сумма</th><th>Оплата</th><th>Заказ</th><th>Комментарий</th><th>Кто внёс</th><th></th></tr></thead><tbody id="cashflowRows"><tr><td colspan="9">Загрузка…</td></tr></tbody></table></div>
 </div>
 </div>
 </div>
