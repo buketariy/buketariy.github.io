@@ -370,10 +370,10 @@ async function loadSystemCheck(){
  $('systemCheckError').textContent='Проверяем…';
  try{
   const d=await api('/api/admin/system-check');
-  const schemaIssues=[...(d.missingTables||[]).map(x=>'таблица '+x),...(d.missingColumns||[]).map(x=>'столбец '+x)];
-  const tableHtml=schemaIssues.length?'<p class="error">Проблемы схемы: '+schemaIssues.map(esc).join(', ')+'</p>':'<p class="muted">Все обязательные таблицы и столбцы найдены.</p>';
+  const schemaIssues=[...(d.missingTables||[]).map(x=>'таблица '+x),...(d.missingColumns||[]).map(x=>'столбец '+x),...(d.missingTriggers||[]).map(x=>'триггер '+x),...(d.missingIndexes||[]).map(x=>'индекс '+x)];
+  const tableHtml=schemaIssues.length?'<p class="error">Проблемы схемы: '+schemaIssues.map(esc).join(', ')+'</p>':'<p class="muted">Все обязательные таблицы, столбцы, триггеры и индексы найдены.</p>';
   const rows=[
-   ['Структура базы данных',d.databaseReady,d.databaseReady?'Все обязательные таблицы и столбцы доступны':('Проблемы: '+schemaIssues.join(', '))],
+   ['Структура базы данных',d.databaseReady,d.databaseReady?'Все обязательные объекты базы данных доступны':('Проблемы: '+schemaIssues.join(', '))],
    ['Вход владельца',d.adminAuthReady,'ADMIN_PASSWORD и ADMIN_SESSION_SECRET '+(d.adminAuthReady?'настроены':'не настроены')],
    ['Уведомления Telegram',d.telegramReady,'TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID '+(d.telegramReady?'настроены':'не настроены')],
    ['Защита формы Turnstile',d.turnstileReady,'TURNSTILE_SECRET_KEY '+(d.turnstileReady?'настроен':'не настроен')],
