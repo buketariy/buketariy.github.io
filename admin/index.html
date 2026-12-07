@@ -373,7 +373,8 @@ async function loadSystemCheck(){
   const rows=[
    ['Структура базы данных',d.databaseReady,d.databaseReady?'Все обязательные таблицы и столбцы доступны':('Проблемы: '+schemaIssues.join(', '))],
    ['Вход владельца',d.adminAuthReady,'ADMIN_PASSWORD и ADMIN_SESSION_SECRET '+(d.adminAuthReady?'настроены':'не настроены')],
-   ['Уведомления Telegram',d.telegramReady,'TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID '+(d.telegramReady?'настроены':'не настроены')]
+   ['Уведомления Telegram',d.telegramReady,'TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID '+(d.telegramReady?'настроены':'не настроены')],
+   ['Защита формы Turnstile',d.turnstileReady,'TURNSTILE_SECRET_KEY '+(d.turnstileReady?'настроен':'не настроен')]
   ];
   $('systemCheckResults').innerHTML=rows.map(x=>'<div class="detail" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0"><div><b>'+esc(x[0])+'</b><div class="muted" style="font-size:13px;margin-top:4px">'+esc(x[2])+'</div></div><b style="color:'+(x[1]?'#39734a':'#a34a3d')+'">'+(x[1]?'Готово':'Требует действия')+'</b></div>').join('')+tableHtml;
   $('systemCheckError').textContent='';
