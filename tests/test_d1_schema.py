@@ -67,6 +67,9 @@ class D1SchemaTests(unittest.TestCase):
             "INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost) "
             "VALUES(1,1,'receipt',10,100)"
         )
+        # Commit fixture data so each rollback test only rolls back its own
+        # simulated inventory batch, not the shared setUp records.
+        self.db.commit()
 
     def tearDown(self):
         self.db.close()
