@@ -68,6 +68,8 @@ jobs:
           NODE
       - name: Test D1 migrations, inventory triggers, and public order rate limits
         run: python tests/test_d1_schema.py
+      - name: Test public order security boundaries and route consistency
+        run: python tests/test_public_order_security.py
       - name: Check public order security invariants
         run: |
           node <<'NODE'
