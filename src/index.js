@@ -633,8 +633,8 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
   const allowed=["new","accepted","in_progress","completed","cancelled"];if(!allowed.includes(body.status))return json({ok:false,error:"Недопустимый статус"},400);
   const order=await env.DB.prepare("SELECT id,status,assigned_employee_id,order_description,total_amount,comment_parse_status FROM orders WHERE public_id=?").bind(statusMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
-  if(["completed","cancelled"].includes(order.status)&&body.status!==order.status)return json({ok:false,error:"Завершённый или отменённый заказ нельзя повторно открыть. Создайте новую заявку при необходимости."},409);
-  if(body.status==="completed"&&order.status!=="in_progress")return json({ok:false,error:"Завершить можно только заказ, который уже находится в работе."},409);
+  const allowedTransitions={new:["accepted","cancelled"],accepted:["in_progress","cancelled"],in_progress:["completed"],completed:[],cancelled:[]};
+  if(body.status!==order.status&&!(allowedTransitions[order.status]||[]).includes(body.status))return json({ok:false,error:"Недопустимый переход статуса. Разрешено: новый → принят → в работе → завершён; отмена — до начала работы."},409);
   if(body.status==="in_progress"&&order.comment_parse_status==="manual_review")return json({ok:false,error:"Сначала проверьте комментарий клиента."},409);
   if(body.status==="in_progress"){const pending=await env.DB.prepare("SELECT product_name FROM order_items WHERE order_id=? AND price_confirmed=0 LIMIT 1").bind(order.id).first();if(pending)return json({ok:false,error:"Сначала подтвердите цену позиции: "+pending.product_name},409);}
   if(body.status==="in_progress"&&order.status!=="in_progress"){
