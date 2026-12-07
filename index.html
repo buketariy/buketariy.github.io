@@ -283,7 +283,7 @@ footer{border-top-color:rgba(143,105,78,.13)}
 <label class="ck"><input type="checkbox" id="cs" required><span>Я даю согласие на обработку моих персональных данных на условиях <a href="#" data-lg="consent">согласия</a>. Подробнее в <a href="#" data-lg="privacy">Политике конфиденциальности</a>.</span></label>
 <label class="ck"><input type="checkbox" id="rm"><span>Запомнить мои данные на этом устройстве (по желанию)</span></label>
 <button class="btn" type="submit">Отправить заявку</button>
-<small class="note">После отправки заявка сохраняется в нашей системе. Мы свяжемся с вами для подтверждения заказа.</small>
+<p id="legalGate" class="note" style="color:var(--danger);margin:10px 0" hidden>Оформление заявок временно отключено: владелец сайта должен заполнить реквизиты продавца и оператора персональных данных в юридических документах.</p><small class="note">После отправки заявка сохраняется в нашей системе. Мы свяжемся с вами для подтверждения заказа.</small>
 </form>
 <div class="ov c" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtt"><div class="pn done-modal"><div class="dh"><b id="dtt">Заказ принят!</b><button class="x" id="doneClose" type="button" aria-label="Закрыть">✕</button></div><div style="text-align:center;padding:18px 4px 8px"><div style="font-size:42px;line-height:1.2;margin-bottom:12px" aria-hidden="true">🌷</div><p class="note" id="dn" style="margin:0 0 20px">Заявка сохранена. Выберите удобный мессенджер, чтобы связаться с нами по заказу.</p><div class="channel-actions"><a class="btn full" id="doneTelegram" href="https://t.me/buketarii_tomsk" target="_blank" rel="noopener">Продолжить в Telegram</a><button class="btn o full" id="doneMax" type="button" disabled>MAX — ссылка скоро появится</button></div><p class="channel-hint" id="doneChannelHint">Заказ уже сохранён в системе. Выбор мессенджера не влияет на его приём.</p><button class="btn o full" id="doneOk" type="button" style="margin-top:14px">Готово</button></div></div></div>
 <h2 id="contacts">Контакты</h2>
@@ -299,6 +299,7 @@ var TG="buketarii_tomsk"; // ник в Telegram без @, создайте и в
 var lastCreatedOrderId="";
 var MAXLINK=""; // ссылка на профиль в MAX, например https://max.ru/u/...
 var LEGAL={op:"",addr:"",email:"",seller:"",sellerid:"",term:"",place:""}; // заполните реквизиты, пустое подсвечивается жёлтым
+var LEGAL_READY=Object.values(LEGAL).every(function(value){return typeof value==="string"&&value.trim().length>0;});
 var P=[
 ["Красные","","Красные розы и розовая гортензия","Яркий пышный букет с эвкалиптом",[["M",6270],["L",8830]],0],
 ["Нежные","","Розовые розы и гортензия","Нежный букет в воздушной упаковке",[["M",4920],["L",6270]],1],
@@ -358,6 +359,7 @@ function sv(d){try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}}
 function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
+if(!LEGAL_READY){$('legalGate').hidden=false;F.querySelector('button[type="submit"]').disabled=true;}
 $('doneClose').addEventListener('click',function(){$('done').hidden=true;});
 function recordChannelChoice(channel){if(!lastCreatedOrderId)return;fetch('/api/orders/'+encodeURIComponent(lastCreatedOrderId)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:channel})}).catch(function(err){console.warn('Не удалось сохранить выбранный канал связи:',err);});}
 $('doneTelegram').addEventListener('click',function(){recordChannelChoice('telegram');});
@@ -429,6 +431,7 @@ sv(x);cab();
 }
 F.addEventListener('submit',async function(e){
 e.preventDefault();
+if(!LEGAL_READY){$('legalGate').hidden=false;return;}
 if(!$('cs').checked){$('cs').focus();return;}
 var submitButton=F.querySelector('button[type="submit"]');
 if(submitButton.disabled)return;
