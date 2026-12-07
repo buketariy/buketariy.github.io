@@ -157,7 +157,47 @@ async function adminRoute(request,env,url){
  }
  if(url.pathname==="/api/admin/logout"&&request.method==="POST"){if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"}});}
  const session=await validAdminSession(request,env);if(!session)return json({ok:false,error:"Требуется вход администратора"},401);
+
  const role=session.role,today=tomskDate();
+ if(url.pathname==="/api/admin/cashflow"&&request.method==="GET"){
+  if(role!=="owner")return json({ok:false,error:"Денежный поток доступен только главному администратору"},403);
+  const from=text(url.searchParams.get("from"),10),to=text(url.searchParams.get("to"),10);
+  if((from&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(from))||(to&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)))return json({ok:false,error:"Некорректный период"},400);
+  if(from&&to&&from>to)return json({ok:false,error:"Начало периода не может быть позже его окончания"},400);
+  const clauses=[],params=[];
+  if(from){clauses.push("t.transaction_date>=?");params.push(from);}
+  if(to){clauses.push("t.transaction_date<=?");params.push(to);}
+  const where=clauses.length?" WHERE "+clauses.join(" AND "):"";
+  const rows=await env.DB.prepare("SELECT t.id,t.transaction_date,t.transaction_type,t.category,t.amount,t.payment_method,t.note,t.actor_name,o.public_id AS order_public_id FROM cash_transactions t LEFT JOIN orders o ON o.id=t.order_id"+where+" ORDER BY t.transaction_date DESC,t.id DESC LIMIT 300").bind(...params).all();
+  const totals=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN transaction_type='income' THEN amount ELSE 0 END),0) AS income,COALESCE(SUM(CASE WHEN transaction_type='expense' THEN amount ELSE 0 END),0) AS expense,COUNT(*) AS transactions_count FROM cash_transactions t"+where).bind(...params).first();
+  return json({ok:true,transactions:rows.results||[],totals:totals||{income:0,expense:0,transactions_count:0}});
+ }
+ if(url.pathname==="/api/admin/cashflow"&&request.method==="POST"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const transactionDate=text(body.transactionDate,10),transactionType=text(body.transactionType,20),category=text(body.category,80)||"other",amount=Number(body.amount),paymentMethod=text(body.paymentMethod,20)||"other",note=text(body.note,500),orderPublicId=text(body.orderPublicId,40);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(transactionDate)||!["income","expense"].includes(transactionType)||!Number.isSafeInteger(amount)||amount<1||amount>100000000||!["cash","card","transfer","other"].includes(paymentMethod))return json({ok:false,error:"Проверьте дату, тип операции, сумму и способ оплаты"},400);
+  let order=null;
+  if(orderPublicId){order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(orderPublicId).first();if(!order)return json({ok:false,error:"Связанный заказ не найден"},404);}
+  try{
+   const result=await env.DB.prepare("INSERT INTO cash_transactions(transaction_date,transaction_type,category,amount,order_id,payment_method,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(transactionDate,transactionType,category,amount,order?.id||null,paymentMethod,note,session.role,session.employeeId,session.name).run();
+   if(order)await env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?)").bind(order.id,"cash_transaction",((transactionType==="income"?"Поступление":"Выплата")+" "+amount+" ₽ · "+category),session.role,session.employeeId,session.name).run();
+   return json({ok:true,saved:true,id:result.meta?.last_row_id||null});
+  }catch(error){console.error("Cash transaction save failed",{message:String(error?.message||error).slice(0,250)});return json({ok:false,error:"Не удалось сохранить денежную операцию"},500);}
+ }
+ const cashDeleteMatch=url.pathname.match(/^\\/api\\/admin\\/cashflow\\/(\\d+)$/);
+ if(cashDeleteMatch&&request.method==="DELETE"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  const id=Number(cashDeleteMatch[1]);if(!Number.isSafeInteger(id)||id<1)return json({ok:false,error:"Некорректная операция"},400);
+  const transaction=await env.DB.prepare("SELECT id,order_id,transaction_type,amount,category FROM cash_transactions WHERE id=?").bind(id).first();
+  if(!transaction)return json({ok:false,error:"Операция не найдена"},404);
+  await env.DB.prepare("DELETE FROM cash_transactions WHERE id=?").bind(id).run();
+  if(transaction.order_id)await env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?)").bind(transaction.order_id,"cash_transaction_deleted","Удалена денежная операция: "+transaction.transaction_type+" "+transaction.amount+" ₽ · "+transaction.category,session.role,session.employeeId,session.name).run();
+  return json({ok:true,deleted:true});
+ }
+
  if(url.pathname==="/api/admin/telegram-test"&&request.method==="POST"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   if(role!=="owner")return json({ok:false,error:"Только главный администратор может проверять Telegram"},403);
