@@ -94,6 +94,7 @@ async function notifyTelegramOrder(env, order) {
     "",
     "Состав заказа:",
     itemLines,
+    order.items.length && order.orderDescription ? "Исходный текст заказа: " + order.orderDescription : "",
     order.hasUnpricedItems ? `Предварительная сумма: ${order.totalAmount.toLocaleString("ru-RU")} ₽. Индивидуальные позиции требуют подтверждения цены.` : `Итого: ${order.totalAmount.toLocaleString("ru-RU")} ₽`,
     "",
     `Доставка: ${order.deliveryAddress}`,
