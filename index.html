@@ -279,26 +279,30 @@ footer{border-top-color:rgba(143,105,78,.13)}
 <label>Адрес доставки<input name="a" required autocomplete="street-address"></label>
 <div class="two"><label>Дата доставки<input type="date" name="d" id="dt" required></label><label>Время<select name="t"><option>09:00–12:00</option><option>12:00–15:00</option><option>15:00–18:00</option><option>18:00–21:00</option><option>Точное время напишу в комментарии</option></select></label></div>
 <div class="chips" id="qd"></div>
-<label>Комментарий<textarea name="c" id="cm" rows="2" placeholder="Например: 25 красных роз, 10 белых тюльпанов. Можно добавить пожелания к букету."></textarea></label>
+<label>Комментарий<textarea name="c" id="cm" rows="2" maxlength="500" placeholder="Например: 25 красных роз, 10 белых тюльпанов. Можно добавить пожелания к букету."></textarea></label>
+<div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label>Оставьте поле пустым<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div><div id="turnstileWidget" aria-label="Проверка безопасности"></div>
 <label class="ck"><input type="checkbox" id="cs" required><span>Я даю согласие на обработку моих персональных данных на условиях <a href="#" data-lg="consent">согласия</a>. Подробнее в <a href="#" data-lg="privacy">Политике конфиденциальности</a>.</span></label>
 <label class="ck"><input type="checkbox" id="rm"><span>Запомнить мои данные на этом устройстве (по желанию)</span></label>
 <button class="btn" type="submit">Отправить заявку</button>
-<p id="legalGate" class="note" style="color:var(--danger);margin:10px 0" hidden>Оформление заявок временно отключено: владелец сайта должен заполнить реквизиты продавца и оператора персональных данных в юридических документах.</p><small class="note">После отправки заявка сохраняется в нашей системе. Мы свяжемся с вами для подтверждения заказа.</small>
+<p id="legalGate" class="note" style="color:var(--danger);margin:10px 0" hidden></p><p id="orderError" class="note" role="alert" style="color:var(--danger);margin:0" aria-live="polite"></p><small class="note">После отправки заявка сохраняется в нашей системе. Мы свяжемся с вами для подтверждения заказа.</small>
 </form>
 <div class="ov c" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtt"><div class="pn done-modal"><div class="dh"><b id="dtt">Заказ принят!</b><button class="x" id="doneClose" type="button" aria-label="Закрыть">✕</button></div><div style="text-align:center;padding:18px 4px 8px"><div style="font-size:42px;line-height:1.2;margin-bottom:12px" aria-hidden="true">🌷</div><p class="note" id="dn" style="margin:0 0 20px">Заявка сохранена. Выберите удобный мессенджер, чтобы связаться с нами по заказу.</p><div class="channel-actions"><a class="btn full" id="doneTelegram" href="https://t.me/buketarii_tomsk" target="_blank" rel="noopener">Продолжить в Telegram</a><button class="btn o full" id="doneMax" type="button" disabled>MAX — ссылка скоро появится</button></div><p class="channel-hint" id="doneChannelHint">Заказ уже сохранён в системе. Выбор мессенджера не влияет на его приём.</p><button class="btn o full" id="doneOk" type="button" style="margin-top:14px">Готово</button></div></div></div>
 <h2 id="contacts">Контакты</h2>
 <div class="box"><p style="margin:0">Телефон: <a href="tel:+79948872926" style="color:inherit">+7 (994) 887-29-26</a><br>Доставка по Томску</p></div>
 <p class="seo" id="about" style="margin-top:28px">Букетарий — сервис доставки цветов в Томске. В каталоге собраны букеты из роз, гортензий и хризантем. Если не нашли подходящий вариант, оставьте заявку, и мы соберём букет под ваш повод.</p>
 </main>
-<footer><div class="w"><div class="fc"><b>Информация</b><a href="#about">О нас</a><a href="#contacts">Контакты</a><a href="#info">Доставка</a><a href="#info">Оплата</a><a href="#care">Как хранить цветы</a><a href="#" data-lg="privacy">Политика конфиденциальности</a><a href="#" data-lg="consent">Согласие на обработку данных</a><a href="#" data-lg="legal">Юридическая информация</a></div><div class="fc"><b>Связь с нами</b><a href="tel:+79948872926">+7 (994) 887-29-26</a><a id="ftg" href="#" target="_blank" rel="noopener">Telegram</a><a id="fmx" href="#" target="_blank" rel="noopener" hidden>MAX</a></div></div></footer>
+<footer><div class="w"><div class="fc"><b>Информация</b><a href="#about">О нас</a><a href="#contacts">Контакты</a><a href="#info">Доставка</a><a href="#info">Оплата</a><a href="#care">Как хранить цветы</a><a href="#" data-lg="privacy">Политика конфиденциальности</a><a href="#" data-lg="consent">Согласие на обработку данных</a><a href="#" data-lg="legal">Юридическая информация</a></div><div class="fc"><b>Связь с нами</b><a href="tel:+79948872926">+7 (994) 887-29-26</a><a id="ftg" href="https://t.me/buketarii_tomsk" target="_blank" rel="noopener">Telegram</a><a id="fmx" href="#" target="_blank" rel="noopener" hidden>MAX</a></div></div></footer>
 <div class="ov" id="drawer" hidden><div class="pn"><div class="dh"><b>Корзина</b><button class="x" id="dx" type="button" aria-label="Закрыть">✕</button></div><div class="ciw" id="ci"></div><div class="dft" id="dft"><div class="row"><span>Товары</span><span id="st"></span></div><div class="row"><span>Доставка</span><span>Бесплатно по Томску</span></div><div class="row tot"><span>Итого от</span><b id="ct"></b></div><button class="btn full" id="co" type="button">Оформить заказ</button></div></div></div>
 
 <div class="ov c" id="lg" hidden><div class="pn"><div class="dh"><b id="lt" style="font-size:20px"></b><button class="x" id="lx" type="button" aria-label="Закрыть">✕</button></div><div id="lb"></div></div></div>
 <script>
-var TG="buketarii_tomsk"; // ник в Telegram без @, создайте и впишите свой
+var TG="buketarii_tomsk"; // публичный контакт, не токен бота
+var TURNSTILE_SITE_KEY="";
+var turnstileToken="";
+var turnstileWidgetId=null;
 var lastCreatedOrderId="";
 var MAXLINK=""; // ссылка на профиль в MAX, например https://max.ru/u/...
-var LEGAL={op:"",addr:"",email:"",seller:"",sellerid:"",term:"",place:""}; // заполните реквизиты, пустое подсвечивается жёлтым
+var LEGAL={op:"",addr:"",email:"",seller:"",sellerid:"",term:"",place:"",hosting:"",tg:""}; // только проверенные сведения
 var LEGAL_READY=Object.values(LEGAL).every(function(value){return typeof value==="string"&&value.trim().length>0;});
 var P=[
 ["Красные","","Красные розы и розовая гортензия","Яркий пышный букет с эвкалиптом",[["M",6270],["L",8830]],0],
@@ -359,7 +363,23 @@ function sv(d){try{localStorage.setItem(LS,JSON.stringify(d))}catch(e){}}
 function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
-if(!LEGAL_READY){$('legalGate').hidden=false;F.querySelector('button[type="submit"]').disabled=true;}
+function updateOrderGate(){
+ var button=F.querySelector('button[type="submit]')||F.querySelector('button[type="submit"]');
+ var reasons=[];
+ if(!LEGAL_READY)reasons.push('не заполнены и не проверены юридические сведения');
+ if(!TURNSTILE_SITE_KEY)reasons.push('не настроена проверка Cloudflare Turnstile');
+ if(!turnstileToken)reasons.push('пройдите проверку безопасности');
+ $('legalGate').textContent=reasons.length?'Отправка заявок отключена: '+reasons.join('; ')+'.':'';
+ $('legalGate').hidden=!reasons.length;button.disabled=reasons.length>0;
+}
+updateOrderGate();
+window.onTurnstileLoad=function(){
+ if(!TURNSTILE_SITE_KEY||!window.turnstile)return;
+ turnstileWidgetId=window.turnstile.render('#turnstileWidget',{sitekey:TURNSTILE_SITE_KEY,
+ callback:function(token){turnstileToken=token;updateOrderGate();},
+ 'expired-callback':function(){turnstileToken='';updateOrderGate();},
+ 'error-callback':function(){turnstileToken='';updateOrderGate();}});
+};
 $('doneClose').addEventListener('click',function(){$('done').hidden=true;});
 function recordChannelChoice(channel){if(!lastCreatedOrderId)return;fetch('/api/orders/'+encodeURIComponent(lastCreatedOrderId)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:channel}),keepalive:true}).catch(function(err){console.warn('Не удалось сохранить выбранный канал связи:',err);});}
 $('doneTelegram').addEventListener('click',function(){recordChannelChoice('telegram');});
@@ -411,8 +431,8 @@ function cab(){var d=ld(),box=$('cabbox');if(!box)return;box.innerHTML='';
 box.appendChild(el('p',null,d.p&&d.p.n?'Здравствуйте, '+d.p.n+'! Здесь хранятся ваши заявки с этого устройства.':'После заявки здесь появится ваша история. Данные хранятся только на вашем устройстве.')).style.margin='0 0 10px';
 d.o.slice().reverse().forEach(function(o){var r=el('div');r.style.cssText='border-top:1px solid var(--line);padding:10px 0';r.appendChild(el('b',null,'Заявка '+o.id+' · '+o.s));var l=el('div',null,o.b+' · '+ru(o.d)+', '+o.t);l.style.cssText='color:var(--muted);font-size:14px';r.appendChild(l);box.appendChild(r)});
 if(d.o.length)box.appendChild(el('p','note','Статус заявки подтвердим вам в мессенджере или по телефону.'));
-if(d.p&&d.p.n||d.o.length){var c=el('button','chip','Удалить мои данные с этого устройства');c.type='button';c.onclick=function(){try{localStorage.removeItem(LS)}catch(e){}cab()};box.appendChild(c)}}
-var sd=ld();if(sd.p&&sd.p.n){F.n.value=sd.p.n;F.p.value=phoneDigits(sd.p.p||'');F.a.value=sd.p.a||'';recipientPhoneInput.value=phoneDigits(sd.p.rp||'')}else{F.p.value='';recipientPhoneInput.value=''}
+if(d.p&&d.p.n||d.o.length){var c=el('button','chip','Забыть меня и удалить историю на этом устройстве');c.type='button';c.onclick=function(){try{localStorage.removeItem(LS)}catch(e){}cab()};box.appendChild(c)}}
+var sd=ld();if(sd.p&&sd.p.n){F.n.value=sd.p.n;F.p.value=phoneDigits(sd.p.p||'')}else{F.n.value='';F.p.value=''}recipientPhoneInput.value=''
 cab();
 // ---- отправка
 function msgLinks(){var t="https://t.me/"+TG;$('ftg').href=t;if(MAXLINK&&/^https:\/\//.test(MAXLINK)){$('fmx').href=MAXLINK;$('fmx').hidden=false}}
@@ -426,12 +446,12 @@ function clearOrderIdempotencyKey(){try{sessionStorage.removeItem('bk_order_idem
 function saveLocalOrder(d,id){
 var x=ld();
 x.o.push({id:id,b:String(d.get('b')).split('\\n')[0].slice(0,80),d:d.get('d'),t:d.get('t'),s:'Принята'});
-if($('rm').checked)x.p={n:d.get('n'),p:d.get('p'),rp:d.get('rp')||'',a:d.get('a')};else x.p={};
+if($('rm').checked)x.p={n:String(d.get('n')||'').slice(0,60),p:phoneDigits(d.get('p')||'')};else x.p={};
 sv(x);cab();
 }
 F.addEventListener('submit',async function(e){
 e.preventDefault();
-if(!LEGAL_READY){$('legalGate').hidden=false;return;}
+if(!LEGAL_READY||!turnstileToken){updateOrderGate();return;}
 if(!$('cs').checked){$('cs').focus();return;}
 var submitButton=F.querySelector('button[type="submit"]');
 if(submitButton.disabled)return;
@@ -452,7 +472,7 @@ unitPrice:it.p,
 lineTotal:it.p*it.q
 }});
 var totalAmount=tot();
-submitButton.disabled=true;
+submitButton.disabled=true;$('orderError').textContent='';
 submitButton.textContent='Сохраняем заявку…';
 try{
 var response=await fetch('/api/orders',{
@@ -468,6 +488,7 @@ deliveryAddress:d.get('a'),
 deliveryDate:d.get('d'),
 deliveryTime:d.get('t'),
 customerComment:d.get('c')||'',
+website:d.get('website')||'',turnstileToken:turnstileToken,
 channel:'telegram',
 idempotencyKey:orderIdempotencyKey(),
 totalAmount:totalAmount,
@@ -489,11 +510,8 @@ $('done').scrollIntoView({behavior:'smooth',block:'center'});
 try{saveLocalOrder(d,id);}catch(localErr){console.warn('Не удалось сохранить локальную историю заказа:',localErr);}
 try{CART=[];sc();rc();F.reset();}catch(cleanupErr){console.warn('Не удалось очистить локальную корзину:',cleanupErr);}
 }catch(err){
-alert('Не удалось сохранить заявку на сервере. Пожалуйста, попробуйте ещё раз. '+(err.message||''));
-}finally{
-submitButton.disabled=false;
-submitButton.textContent='Отправить заявку';
-}
+$('orderError').textContent='Не удалось отправить заявку. Проверьте подключение и попробуйте ещё раз или позвоните +7 (994) 887-29-26.';
+}finally{submitButton.textContent='Отправить заявку';updateOrderGate();}
 });
 // ---- юридические документы
 var LEG={
@@ -502,19 +520,19 @@ privacy:{t:'Политика в отношении обработки персо
 '#2. Цели обработки','Приём, согласование и исполнение заказов на цветы; связь с покупателем по заказу; доставка по адресу, который указал покупатель.',
 '#3. Правовые основания','Согласие субъекта персональных данных; исполнение договора розничной купли-продажи, стороной которого является субъект.',
 '#4. Объём и категории данных','Субъекты: покупатели, оформившие заявку на сайте. Данные: имя, номер телефона, адрес доставки, дата и время доставки, состав заказа, комментарий к заказу. Специальные категории и биометрические данные не обрабатываются.',
-'#5. Порядок и условия обработки','Данные собираются через форму заявки на сайте. Хранение осуществляется в базах данных на территории Российской Федерации: {{place|где хранятся заявки, например название сервиса}}. Данные передаются продавцу {{seller|продавец товаров}} и курьеру только в объёме, необходимом для доставки заказа, и не распространяются. Срок хранения: {{term|срок хранения данных}}. После достижения целей или отзыва согласия данные уничтожаются.',
+'#5. Порядок и условия обработки','Данные собираются через форму заявки на сайте. Место и страна хранения: {{place|указать фактическую страну и место хранения базы}}. Инфраструктура и провайдер хранения: {{hosting|указать провайдера и регион обработки}}. Данные передаются продавцу {{seller|продавец товаров}} и курьеру только в объёме, необходимом для доставки заказа. Для уведомления о заказе сведения также могут передаваться в рабочий чат Telegram: {{tg|указать рабочий чат и получателей}}. Укажите все фактические трансграничные передачи и правовые основания после проверки специалистом. Срок хранения: {{term|срок хранения данных}}. После достижения целей или отзыва согласия данные уничтожаются.',
 '#6. Права субъекта и обращения','Субъект вправе запросить доступ к своим данным, их уточнение, блокирование или удаление, а также отозвать согласие. Обращения направляются на {{email|e-mail оператора}}; ответ даётся в срок, установленный законом.',
 '#7. Сведения об операторе','{{op|ФИО или наименование оператора}}, адрес: {{addr|адрес для обращений}}, e-mail: {{email|e-mail оператора}}.']},
 consent:{t:'Согласие на обработку персональных данных',p:[
 'Я, пользователь сайта «Букетарий», свободно, своей волей и в своём интересе даю {{op|ФИО или наименование оператора}} (адрес: {{addr|адрес оператора}}) согласие на обработку моих персональных данных.',
 'Перечень данных: имя, номер телефона, адрес доставки, дата и время доставки, состав заказа, комментарий.',
 'Цель обработки: оформление, согласование и доставка заказа, связь со мной по заказу.',
-'Действия с данными: сбор, запись, систематизация, хранение, использование, передача продавцу {{seller|продавец товаров}} и курьеру в объёме, необходимом для доставки, уничтожение. Обработка осуществляется с использованием средств автоматизации и без них.',
+'Действия с данными: сбор, запись, систематизация, хранение, использование, передача продавцу {{seller|продавец товаров}} и курьеру в объёме, необходимом для доставки, передача уведомления в рабочий чат Telegram {{tg|указать рабочий чат и получателей}}, уничтожение. Провайдер хранения и регион: {{hosting|указать провайдера и регион}}; фактическое место хранения: {{place|указать страну и место хранения}}. Трансграничную передачу и её правовое основание необходимо отдельно проверить до публикации.',
 'Срок действия согласия: {{term|срок действия согласия}}. Согласие можно отозвать в любое время, направив обращение на {{email|e-mail оператора}}.',
 'Согласие оформлено отдельно от иных документов. Без согласия оформить заказ через сайт невозможно.']},
 legal:{t:'Юридическая информация',p:[
 'Продавец товаров: {{seller|ФИО ИП или наименование организации}}, {{sellerid|ОГРНИП или ОГРН}}.',
-'Приём заказов на сайте и обработку персональных данных осуществляет: {{op|ФИО или наименование оператора}}, адрес: {{addr|адрес}}.',
+'Приём заказов на сайте и обработку персональных данных осуществляет: {{op|ФИО или наименование оператора}}, адрес: {{addr|адрес}}. Провайдер инфраструктуры и регион хранения: {{hosting|провайдер и регион}}; рабочий чат уведомлений: {{tg|чат Telegram и круг получателей}}; фактическое место хранения: {{place|страна и место хранения}}.',
 'Телефон: +7 (994) 887-29-26. E-mail: {{email|e-mail}}.',
 'Претензии направляются на указанный e-mail. В претензии укажите номер заказа и номер телефона, а при требовании о возврате денег — реквизиты для возврата.',
 'Видовые названия цветов и особенности ухода указаны в каталоге и в разделе «Как хранить цветы».',
@@ -529,5 +547,6 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-lg]'),function(a){
 $('lx').onclick=function(){$('lg').hidden=true};$('lg').onclick=function(e){if(e.target==$('lg'))$('lg').hidden=true};
 draw();rc();
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
 </body>
 </html>
