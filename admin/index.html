@@ -105,6 +105,24 @@ header{padding:8px 0 14px}
 .sheet{border-radius:5px}
 }
 
+/* Responsive cashflow layout for phones and narrow tablet viewports */
+@media(max-width:850px){
+  #dashboard:not(.hidden),#dashboard:not(.hidden)>.admin-main,.admin-main,#cashflowPanel{min-width:0;width:100%;max-width:100%}
+  #cashflowPanel .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #cashflowPanel .stats .stat:last-child{grid-column:1/-1}
+  #cashflowPanel .employee-form{grid-template-columns:minmax(0,1fr);gap:8px}
+  #cashflowPanel .employee-form .field{min-width:0;width:100%}
+  #cashflowPanel .employee-form button{width:100%}
+  #cashflowPanel .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #cashflowPanel .toolbar .field{min-width:0}
+  #cashflowPanel .toolbar button{min-width:0}
+  #cashflowPanel .tablewrap{width:100%;max-width:100%;overflow-x:auto}
+}
+@media(max-width:560px){
+  #cashflowPanel .stats{grid-template-columns:1fr}
+  #cashflowPanel .stats .stat:last-child{grid-column:auto}
+}
+
 </style>
 </head>
 <body>
