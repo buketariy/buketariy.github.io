@@ -51,6 +51,7 @@ class D1SchemaTests(unittest.TestCase):
             "0007_inventory_movement_audit.sql",
             "0008_order_event_actor.sql",
             "0009_cash_transactions.sql",
+            "0010_public_order_rate_limits.sql",
         ):
             self.db.executescript((ROOT / "migrations" / migration).read_text(encoding="utf-8"))
         self.db.execute("INSERT INTO orders(public_id) VALUES('BK-TEST0001')")
@@ -140,6 +141,15 @@ class D1SchemaTests(unittest.TestCase):
             row[1] for row in self.db.execute("PRAGMA table_info(order_events)")
         }
         self.assertTrue({"actor_role", "actor_employee_id", "actor_name"}.issubset(event_columns))
+
+    def test_public_order_rate_limit_storage(self):
+        digest = "a" * 64
+        self.db.execute("INSERT INTO public_order_rate_limits(ip_hash,window_minute,request_count) VALUES(?,?,1)", (digest, 123))
+        self.db.execute("UPDATE public_order_rate_limits SET request_count=request_count+1 WHERE ip_hash=? AND window_minute=? AND request_count<5", (digest, 123))
+        count = self.db.execute("SELECT request_count FROM public_order_rate_limits WHERE ip_hash=? AND window_minute=?", (digest, 123)).fetchone()[0]
+        self.assertEqual(count, 2)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO public_order_rate_limits(ip_hash,window_minute,request_count) VALUES(?,?,6)", ("b" * 64, 123))
 
     def test_cash_transactions_constraints(self):
         self.db.execute(
