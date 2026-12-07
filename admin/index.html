@@ -114,7 +114,11 @@ header{padding:8px 0 14px}
   max-width:100%;
   box-sizing:border-box;
 }
-#cashflowForm .field:has(#cashDate),
+#cashflowForm .field:has(#cashDate){
+  min-width:0;
+  width:180px;
+  max-width:100%;
+}
 #cashflowForm .field:has(#cashAmount){
   min-width:0;
   width:100%;
