@@ -584,6 +584,7 @@ export default {
 
     const channelMatch = url.pathname.match(/^\/api\/orders\/(BK-[A-Z0-9]+)\/channel$/);
     if (channelMatch && request.method === "PATCH") {
+      if (!sameOrigin(request, url)) return json({ ok: false, error: "Origin not allowed" }, 403);
       if (!env.DB) return json({ ok: false, error: "Database binding DB is not configured" }, 503);
       let update;
       try { update = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
