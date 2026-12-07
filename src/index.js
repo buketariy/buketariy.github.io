@@ -715,6 +715,13 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
 async function handleRequest(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/.git" || url.pathname.startsWith("/.git/")) {
+      return new Response(null, {
+        status: 404,
+        headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }
+      });
+    }
+
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "buketariy-api", databaseConfigured: Boolean(env.DB) });
     }
