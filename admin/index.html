@@ -202,6 +202,18 @@ header{padding:8px 0 14px}
   <h3>Динамика закупочных цен</h3>
   <p class="sub">Сравнение последней закупочной цены с предыдущей по каждому материалу. История строится по фактическим поступлениям.</p>
   <div class="tablewrap"><table><thead><tr><th>Материал</th><th>Последняя цена</th><th>Предыдущая</th><th>Изменение</th><th>Поступление</th><th>Поставщик</th></tr></thead><tbody id="inventoryPriceHistoryRows"></tbody></table></div>
+  <h3>Контроль целостности складского учёта</h3>
+  <p class="sub">Автоматические проверки партий и движений. Любая найденная строка требует сверки первичных документов; отчёт ничего не исправляет сам.</p>
+  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+   <div class="detail"><b>Расхождения остатков партий</b><div id="invAuditBatchCount" class="sub">Загрузка…</div></div>
+   <div class="detail"><b>Движения с некорректной связью</b><div id="invAuditLinkCount" class="sub">Загрузка…</div></div>
+   <div class="detail"><b>Партии без поставщика</b><div id="invAuditSupplierCount" class="sub">Загрузка…</div></div>
+   <div class="detail"><b>Расхождения поступлений</b><div id="invAuditReceiptCount" class="sub">Загрузка…</div></div>
+  </div>
+  <h4>Остаток партии против журнала движений</h4><div class="tablewrap"><table><thead><tr><th>Партия</th><th>Материал</th><th>Поставщик</th><th>Остаток партии</th><th>По журналу</th><th>Разница</th></tr></thead><tbody id="invAuditBatchRows"></tbody></table></div>
+  <h4>Движения без корректной партии</h4><div class="tablewrap"><table><thead><tr><th>Движение</th><th>Дата</th><th>Материал</th><th>Тип</th><th>Количество</th><th>Проблема</th></tr></thead><tbody id="invAuditLinkRows"></tbody></table></div>
+  <h4>Партии с остатком без поставщика</h4><div class="tablewrap"><table><thead><tr><th>Партия</th><th>Материал</th><th>Остаток</th><th>Цена за единицу</th><th>Дата поступления</th></tr></thead><tbody id="invAuditSupplierRows"></tbody></table></div>
+  <h4>Поступления, не совпадающие с количеством партии</h4><div class="tablewrap"><table><thead><tr><th>Партия</th><th>Материал</th><th>Принято в партии</th><th>По журналу поступлений</th></tr></thead><tbody id="invAuditReceiptRows"></tbody></table></div>
   <h3>Поставщики и объём закупок</h3><p class="sub">Сводка по фактическим поступлениям. Сумма показывает закупочную стоимость партий; количество разных материалов — широту ассортимента поставщика, а не оценку качества.</p><div class="tablewrap"><table><thead><tr><th>Поставщик</th><th>Закуплено на сумму</th><th>Поступлений</th><th>Разных материалов</th><th>Последняя закупка</th></tr></thead><tbody id="inventorySupplierRows"></tbody></table></div>
   <h3>Влияние закупочных цен на себестоимость букетов</h3>
   <div class="detail" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0"><label for="inventoryTargetMargin">Целевая маржа для сценария</label><select id="inventoryTargetMargin" class="input" style="max-width:180px"><option value="0.4">40%</option><option value="0.5" selected>50%</option><option value="0.6">60%</option></select><span class="sub">Меняет только расчётный ориентир, не цену каталога</span></div>
@@ -292,6 +304,15 @@ async function loadInventory(){
   $('invProcurementPlan').innerHTML=(d.procurementPlan||[]).map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+Number(p.stock_qty||0)+' '+esc(p.unit)+'</td><td>'+Number(p.used_30d||0)+'</td><td>'+Number(p.pending_order_qty||0)+'</td><td>'+(p.stock_cover_days===null?'—':Number(p.stock_cover_days).toLocaleString('ru-RU',{maximumFractionDigits:1}))+'</td><td><b>'+Number(p.suggested_purchase_qty||0)+' '+esc(p.unit)+'</b></td><td>'+rub(p.estimated_purchase_cost)+'</td><td>'+esc(p.recommendation)+'</td></tr>').join('')||'<tr><td colspan="8">Нет активных складских позиций</td></tr>';
   $('inventorySupplierRows').innerHTML=(d.supplierStats||[]).map(s=>'<tr><td>'+esc(s.supplier)+'</td><td><b>'+rub(s.purchase_value)+'</b></td><td>'+Number(s.receipt_count||0)+'</td><td>'+Number(s.item_count||0)+'</td><td>'+esc(s.last_purchase||'—')+'</td></tr>').join('')||'<tr><td colspan="5">Закупок пока нет</td></tr>';
   inventoryRecipeCostData=d.recipeCostImpact||[];renderInventoryRecipeCosts();
+  const audit=d.stockAudit||{},batchIssues=audit.batchReconciliation||[],linkIssues=audit.invalidMovementLinks||[],supplierIssues=audit.missingSupplierBatches||[],receiptIssues=audit.receiptReconciliation||[];
+  $('invAuditBatchCount').textContent=batchIssues.length?'Найдено: '+batchIssues.length:'Расхождений не найдено';
+  $('invAuditLinkCount').textContent=linkIssues.length?'Найдено: '+linkIssues.length:'Проблем не найдено';
+  $('invAuditSupplierCount').textContent=supplierIssues.length?'Найдено: '+supplierIssues.length:'Проблем не найдено';
+  $('invAuditReceiptCount').textContent=receiptIssues.length?'Найдено: '+receiptIssues.length:'Расхождений не найдено';
+  $('invAuditBatchRows').innerHTML=batchIssues.map(x=>'<tr><td>№'+Number(x.batch_id)+'</td><td>'+esc(x.item_name)+'</td><td>'+esc(x.supplier||'—')+'</td><td>'+Number(x.qty_remaining)+'</td><td>'+Number(x.ledger_qty)+'</td><td><b>'+Number(x.difference)+'</b></td></tr>').join('')||'<tr><td colspan="6">Расхождений не найдено</td></tr>';
+  $('invAuditLinkRows').innerHTML=linkIssues.map(x=>'<tr><td>№'+Number(x.movement_id)+'</td><td>'+esc(x.created_at)+'</td><td>'+esc(x.item_name||'Неизвестно')+'</td><td>'+esc(x.movement_type)+'</td><td>'+Number(x.qty_delta)+'</td><td>'+esc(x.problem)+'</td></tr>').join('')||'<tr><td colspan="6">Проблем не найдено</td></tr>';
+  $('invAuditSupplierRows').innerHTML=supplierIssues.map(x=>'<tr><td>№'+Number(x.batch_id)+'</td><td>'+esc(x.item_name)+'</td><td>'+Number(x.qty_remaining)+' '+esc(x.unit)+'</td><td>'+rub(x.unit_cost)+'</td><td>'+esc(x.received_at)+'</td></tr>').join('')||'<tr><td colspan="5">Партии с остатком имеют поставщиков</td></tr>';
+  $('invAuditReceiptRows').innerHTML=receiptIssues.map(x=>'<tr><td>№'+Number(x.batch_id)+'</td><td>'+esc(x.item_name)+'</td><td>'+Number(x.qty_received)+'</td><td>'+Number(x.ledger_receipt_qty)+'</td></tr>').join('')||'<tr><td colspan="4">Расхождений не найдено</td></tr>';
   $('invReceiptItem').innerHTML=items.filter(i=>Number(i.is_active)===1).map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
   $('recipeItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
   $('invAdjustmentItem').innerHTML=items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.unit)+')</option>').join('');
