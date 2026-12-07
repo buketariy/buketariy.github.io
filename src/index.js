@@ -43,6 +43,26 @@ function parseFlowerRequests(comment) {
   const endWord=colorAfterFlower?words[j+1]:(flowerToken||words[j]);
   ranges.push([first.index,endWord.index+endWord[0].length]);
  }
+ for(let i=0;i<words.length;i++){
+  const flower=flowerFor(words[i][0]);
+  if(!flower||ranges.some(([a,b])=>words[i].index>=a&&words[i].index<b))continue;
+  let colorIndex=null;
+  if(words[i+1]&&colorFor(words[i+1][0]))colorIndex=i+1;
+  else if(words[i-1]&&colorFor(words[i-1][0]))colorIndex=i-1;
+  let quantityIndex=null;
+  const candidates=colorIndex===null?[i+1,i-1]:(colorIndex>i?[colorIndex+1,i-1]:[i+1,i-2]);
+  quantityIndex=candidates.find(index=>index>=0&&words[index]&&/^[0-9]+$/.test(words[index][0]));
+  if(quantityIndex===undefined)continue;
+  const quantity=Number(words[quantityIndex][0]);
+  if(!Number.isInteger(quantity)||quantity<1||quantity>1000)continue;
+  const color=colorIndex===null?null:colorFor(words[colorIndex][0]);
+  const name=flower[1]+(color?" "+(flower[2]==="m"?color[1]:color[2]):"");
+  const existing=items.find(x=>x.productName===name);
+  if(existing)existing.quantity+=quantity;else items.push({productName:name,quantity});
+  const firstIndex=Math.min(i,quantityIndex,colorIndex===null?i:colorIndex);
+  const lastIndex=Math.max(i,quantityIndex,colorIndex===null?i:colorIndex);
+  ranges.push([words[firstIndex].index,words[lastIndex].index+words[lastIndex][0].length]);
+ }
  const chars=String(comment||"").split("");
  for(const [a,b] of ranges)for(let k=a;k<b&&k<chars.length;k++)chars[k]=" ";
  const rest=chars.join("");
