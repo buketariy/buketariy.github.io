@@ -105,6 +105,20 @@ header{padding:8px 0 14px}
 .sheet{border-radius:5px}
 }
 
+/* Match operation-date control width to the amount control */
+#cashflowForm #cashDate,
+#cashflowForm #cashAmount{
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+#cashflowForm .field:has(#cashDate),
+#cashflowForm .field:has(#cashAmount){
+  min-width:0;
+  width:100%;
+}
 /* Responsive cashflow layout for phones and narrow tablet viewports */
 @media(max-width:850px){
   #dashboard:not(.hidden),#dashboard:not(.hidden)>.admin-main,.admin-main,#cashflowPanel{min-width:0;width:100%;max-width:100%}
