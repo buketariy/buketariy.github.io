@@ -104,7 +104,7 @@ header{padding:8px 0 14px}
 </section>
 <section id="dashboard" class="hidden"><aside class="admin-sidebar" aria-label="Навигация админки">
 <div class="sidebar-brand"><span class="sidebar-mark">✿</span><span>БУКЕТАРИЙ</span><small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></div>
-<nav class="sidebar-nav"><a class="active" href="#ordersPanel"><span>⌂</span>Обзор и заказы</a><a href="#ordersPanel"><span>▤</span>Заказы</a><a id="analyticsNavLink" href="#analyticsPanel"><span>▥</span>Аналитика</a><a id="inventoryNavLink" href="#inventoryPanel"><span>▦</span>Склад</a><a id="cashflowNavLink" href="#cashflowPanel"><span>₽</span>Деньги</a><a id="employeeNavLink" href="#employeePanel"><span>♙</span>Сотрудники</a></nav>
+<nav class="sidebar-nav"><a class="active" href="#ordersPanel"><span>⌂</span>Обзор и заказы</a><a href="#ordersPanel"><span>▤</span>Заказы</a><a id="analyticsNavLink" href="#analyticsPanel"><span>▥</span>Аналитика</a><a id="inventoryNavLink" href="#inventoryPanel"><span>▦</span>Склад</a><a id="alertsNavLink" href="#alertsPanel"><span>!</span>Сигналы</a><a id="cashflowNavLink" href="#cashflowPanel"><span>₽</span>Деньги</a><a id="employeeNavLink" href="#employeePanel"><span>♙</span>Сотрудники</a></nav>
 <div class="sidebar-note">Цветы с заботой<br><small>Томск · Букетарий</small></div>
 </aside><div class="admin-main">
 <div class="admin-main">
@@ -232,6 +232,12 @@ header{padding:8px 0 14px}
  <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Материал</th><th>Операция</th><th>Количество</th><th>Стоимость</th><th>Кто оформил</th><th>Заказ / примечание</th></tr></thead><tbody id="inventoryMovementRows"></tbody></table></div>
  <p class="muted">Списание происходит при переводе заказа в статус «В работе». Для каждой позиции заказа заранее настройте рецептуру. Для индивидуального заказа без каталожных строк система использует описание заказа как название позиции — укажите это же название в рецептуре. Перед списанием проверяется достаточность остатков.</p>
 </div>
+<div id="alertsPanel" class="panel hidden">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Центр сигналов</h2><div class="sub">Заявки и складские позиции, которым требуется внимание</div></div><button id="alertsRefresh" class="btn secondary">Обновить</button></div>
+ <p id="alertsError" class="error"></p>
+ <div class="stats"><div class="stat"><span class="sub">Всего сигналов</span><strong id="alertsTotal">—</strong></div><div class="stat"><span class="sub">Проблемы заказов</span><strong id="alertsOrders">—</strong></div><div class="stat"><span class="sub">Позиции с дефицитом</span><strong id="alertsStock">—</strong></div></div>
+ <div id="alertsContent"><p class="muted">Загрузка сигналов…</p></div>
+</div>
 <div id="cashflowPanel" class="panel hidden">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Денежный поток</h2><div class="sub">Фактические поступления и выплаты, внесённые вручную</div></div><button id="cashflowRefresh" class="btn secondary">Обновить</button></div>
  <div class="toolbar" style="grid-template-columns:1fr 1fr auto"><div class="field"><label>С даты</label><input id="cashFrom" type="date"></div><div class="field"><label>По дату</label><input id="cashTo" type="date"></div><button id="cashFilter" class="btn">Применить</button></div>
@@ -265,7 +271,7 @@ $('inventoryTargetMargin').onchange=e=>{inventoryTargetMargin=Number(e.target.va
 const statusNames={new:'Новая',accepted:'Принята',in_progress:'В работе',completed:'Завершена',cancelled:'Отменена'};
 function renderInventoryRecipeCosts(){const rows=inventoryRecipeCostData,m=inventoryTargetMargin;$('inventoryRecipeCostRows').innerHTML=rows.map(p=>{const complete=Number(p.priced_components||0)===Number(p.components||0),previousComplete=Number(p.previous_priced_components||0)===Number(p.components||0),current=Number(p.current_recipe_cost||0),previous=Number(p.previous_recipe_cost||0),delta=current-previous,pct=previous>0?delta/previous*100:null;const deltaText=!previousComplete?'Нет полной истории':(delta>0?'+':'')+rub(delta)+(pct===null?'':' ('+(pct>0?'+':'')+pct.toFixed(1)+'%)');const priceAt=x=>complete?Math.ceil(current/(1-x)):null,selectedPrice=priceAt(m),previousTarget=previousComplete?Math.ceil(previous/(1-m)):null,priceChange=selectedPrice===null||previousTarget===null?null:selectedPrice-previousTarget;return '<tr><td>'+esc(p.product_name)+'</td><td>'+Number(p.priced_components||0)+' / '+Number(p.components||0)+'</td><td>'+(complete?'<b>'+rub(current)+'</b>':'<span style="color:var(--danger)">Не все материалы имеют закупочную цену</span>')+'</td><td>'+(complete?rub(priceAt(.4)):'—')+'</td><td>'+(complete?rub(priceAt(.5)):'—')+'</td><td>'+(complete?rub(priceAt(.6)):'—')+'</td><td>'+(previousComplete?rub(previous):'—')+'</td><td>'+(previousComplete?(delta>0?'<b style="color:var(--danger)">':delta<0?'<b style="color:var(--success)">':'<b>')+esc(deltaText)+'</b>':'—')+'</td><td>'+(selectedPrice===null?'—':'<b>'+rub(selectedPrice)+'</b>')+'</td><td>'+(priceChange===null?'—':priceChange>0?'<b style="color:var(--danger)">+'+rub(priceChange)+'</b>':priceChange<0?'<b style="color:var(--success)">'+rub(priceChange)+'</b>':'0 ₽')+'</td></tr>';}).join('')||'<tr><td colspan="10">Сначала настройте рецептуры и внесите закупочные цены материалов</td></tr>';}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||('Ошибка '+r.status));return d;}
-function showDashboard(){ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');$('employeePanel').classList.toggle('hidden',currentRole!=='owner');$('analyticsNavLink').classList.toggle('hidden',currentRole!=='owner');$('inventoryNavLink').classList.toggle('hidden',currentRole!=='owner');$('cashflowNavLink').classList.toggle('hidden',currentRole!=='owner');if(currentRole==='owner'){loadEmployees();loadAnalytics();loadInventory();}loadOrders();}
+function showDashboard(){ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');$('employeePanel').classList.toggle('hidden',currentRole!=='owner');$('analyticsNavLink').classList.toggle('hidden',currentRole!=='owner');$('inventoryNavLink').classList.toggle('hidden',currentRole!=='owner');$('cashflowNavLink').classList.toggle('hidden',currentRole!=='owner');$('alertsNavLink').classList.toggle('hidden',currentRole!=='owner');if(currentRole==='owner'){loadEmployees();loadAnalytics();loadInventory();}loadOrders();}
 
 async function loadAnalytics(){
  $('analyticsError').textContent='Загружаем…';
@@ -347,6 +353,24 @@ async function loadInventory(){
   $('inventoryError').textContent='';
  }catch(e){$('inventoryError').textContent=e.message;}
 }
+async function loadAlerts(){
+ $('alertsError').textContent='Загружаем…';
+ try{
+  const d=await api('/api/admin/alerts');
+  const groups=[
+   {title:'Заявки с неразобранным комментарием',rows:d.reviewOrders||[],kind:'order',detail:x=>x.order_description||'Нужно проверить свободный текст'},
+   {title:'Позиции без подтверждённой цены',rows:d.unpricedItems||[],kind:'order',detail:x=>(x.items||'')+' · позиций: '+x.items_count},
+   {title:'Позиции без рецептуры',rows:d.missingRecipes||[],kind:'order',detail:x=>'Нет рецептуры: '+x.product_name},
+   {title:'Заказы без активности более 24 часов',rows:d.staleOrders||[],kind:'order',detail:x=>'Последнее изменение: '+(x.updated_at||'—')+' · доставка: '+(x.delivery_date||'—')},
+   {title:'Просроченные доставки',rows:d.overdueDeliveries||[],kind:'order',detail:x=>'Дата: '+(x.delivery_date||'—')+' · '+(x.delivery_time||'')+' · '+(x.delivery_address||'')},
+   {title:'Материалы на минимальном остатке или ниже',rows:d.lowStock||[],kind:'stock',detail:x=>'Остаток: '+Number(x.stock_qty||0)+' '+(x.unit||'')+' · минимум: '+Number(x.min_stock||0)+' '+(x.unit||'')}
+  ];
+  const orderCount=groups.slice(0,5).reduce((n,g)=>n+g.rows.length,0),stockCount=groups[5].rows.length;
+  $('alertsTotal').textContent=orderCount+stockCount;$('alertsOrders').textContent=orderCount;$('alertsStock').textContent=stockCount;
+  $('alertsContent').innerHTML=groups.map(g=>'<section style="margin:22px 0"><h3>'+esc(g.title)+' <small class="muted">('+g.rows.length+')</small></h3>'+(g.rows.length?g.rows.map(x=>'<div class="detail" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0;padding:12px"><div><b>'+(g.kind==='order'?esc(x.public_id)+' · '+esc(x.customer_name||'Клиент'):esc(x.name))+'</b><div class="muted" style="font-size:13px;margin-top:4px">'+esc(g.detail(x))+'</div></div>'+(g.kind==='order'?'<button class="btn secondary" data-alert-order="'+esc(x.public_id)+'">Открыть заказ</button>':'')+'</div>').join(''):'<p class="muted">Сигналов нет</p>')+'</section>').join('');
+  $('alertsError').textContent='';
+ }catch(e){$('alertsError').textContent=e.message;$('alertsContent').innerHTML='<p class="muted">Не удалось загрузить сигналы</p>';}
+}
 async function loadCashflow(){
  $('cashflowError').textContent='Загружаем…';
  try{
@@ -360,12 +384,13 @@ async function loadCashflow(){
  }catch(e){$('cashflowError').textContent=e.message;$('cashflowRows').innerHTML='<tr><td colspan="9">Не удалось загрузить журнал</td></tr>';}
 }
 function showAdminSection(id){
- const ids=['ordersPanel','analyticsPanel','inventoryPanel','cashflowPanel','employeePanel'];
+ const ids=['ordersPanel','analyticsPanel','inventoryPanel','alertsPanel','cashflowPanel','employeePanel'];
  for(const key of ids){const el=$(key);if(el)el.classList.toggle('hidden',key!==id);}
  document.querySelectorAll('.sidebar-nav a').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));
  if(id==='analyticsPanel')loadAnalytics();
  if(id==='inventoryPanel')loadInventory();
  if(id==='cashflowPanel')loadCashflow();
+ if(id==='alertsPanel')loadAlerts();
  if(id==='employeePanel')loadEmployees();
 }
 function showLogin(){ $('dashboard').classList.add('hidden');$('login').classList.remove('hidden');$('logout').classList.add('hidden');}
@@ -383,6 +408,7 @@ $('employeeForm').onsubmit=async e=>{e.preventDefault();$('employeeError').textC
 
 $('analyticsRefresh').onclick=loadAnalytics;$('analyticsFrom').onchange=loadAnalytics;$('analyticsTo').onchange=loadAnalytics;$('anUntrackedDetails').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openOrder(b.dataset.open);};
 $('inventoryRows').onclick=async e=>{const b=e.target.closest('button');if(!b)return;try{if(b.dataset.min){const value=prompt('Новый минимальный остаток для этой позиции:',b.dataset.value);if(value===null)return;const minStock=Number(value);if(!Number.isFinite(minStock)||minStock<0){$('inventoryError').textContent='Укажи корректное неотрицательное число';return;}await api('/api/admin/inventory/items/'+b.dataset.min,{method:'PATCH',body:JSON.stringify({minStock})});await loadInventory();}else if(b.dataset.active){const active=b.dataset.enabled!=='1';if(!confirm(active?'Архивировать позицию? История и остатки сохранятся.':'Восстановить позицию на активном складе?'))return;await api('/api/admin/inventory/items/'+b.dataset.active,{method:'PATCH',body:JSON.stringify({isActive:active})});await loadInventory();}}catch(err){$('inventoryError').textContent=err.message;}};
+$('alertsRefresh').onclick=loadAlerts;$('alertsContent').onclick=e=>{const b=e.target.closest('[data-alert-order]');if(b)openOrder(b.dataset.alertOrder);};
 $('cashflowRefresh').onclick=loadCashflow;$('cashFilter').onclick=loadCashflow;
 $('cashflowForm').onsubmit=async e=>{e.preventDefault();$('cashflowError').textContent='';try{await api('/api/admin/cashflow',{method:'POST',body:JSON.stringify({transactionDate:$('cashDate').value,transactionType:$('cashType').value,category:$('cashCategory').value.trim(),amount:Number($('cashAmount').value),paymentMethod:$('cashMethod').value,orderPublicId:$('cashOrder').value.trim(),note:$('cashNote').value.trim()})});$('cashflowForm').reset();const today=new Date();$('cashDate').value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');await loadCashflow();}catch(err){$('cashflowError').textContent=err.message;}};
 $('cashflowRows').onclick=async e=>{const b=e.target.closest('[data-cash-delete]');if(!b)return;if(!confirm('Удалить эту денежную операцию?'))return;try{await api('/api/admin/cashflow/'+b.dataset.cashDelete,{method:'DELETE'});await loadCashflow();}catch(err){$('cashflowError').textContent=err.message;}};
@@ -394,7 +420,7 @@ $('inventoryAdjustmentForm').onsubmit=async e=>{e.preventDefault();$('inventoryE
 $('recipeRows').onclick=async e=>{const b=e.target.closest('[data-recipe-delete]');if(!b)return;if(!confirm('Удалить этот материал из рецептуры? Новые списания по этой позиции его учитывать не будут.'))return;try{await api('/api/admin/inventory/recipes/'+b.dataset.recipeDelete,{method:'DELETE'});await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
 $('inventoryRecipeForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/recipes',{method:'POST',body:JSON.stringify({productName:$('recipeProduct').value.trim(),itemId:Number($('recipeItem').value),quantity:Number($('recipeQty').value)})});$('inventoryRecipeForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
 $('inventoryReceiptForm').onsubmit=async e=>{e.preventDefault();$('inventoryError').textContent='';try{await api('/api/admin/inventory/receipts',{method:'POST',body:JSON.stringify({itemId:Number($('invReceiptItem').value),quantity:Number($('invReceiptQty').value),unitCost:Number($('invReceiptCost').value),supplier:$('invSupplier').value.trim()})});$('inventoryReceiptForm').reset();await loadInventory();}catch(err){$('inventoryError').textContent=err.message;}};
-document.querySelectorAll('.sidebar-nav a').forEach(a=>a.addEventListener('click',e=>{const target=a.getAttribute('href')?.slice(1);if(['ordersPanel','analyticsPanel','inventoryPanel','cashflowPanel','employeePanel'].includes(target)){e.preventDefault();showAdminSection(target);}}));
+document.querySelectorAll('.sidebar-nav a').forEach(a=>a.addEventListener('click',e=>{const target=a.getAttribute('href')?.slice(1);if(['ordersPanel','analyticsPanel','inventoryPanel','alertsPanel','cashflowPanel','employeePanel'].includes(target)){e.preventDefault();showAdminSection(target);}}));
 $('refresh').onclick=loadOrders;$('searchBtn').onclick=loadOrders;$('filter').onchange=loadOrders;$('search').onkeydown=e=>{if(e.key==='Enter')loadOrders();};
 $('orders').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openOrder(b.dataset.open);};
 $('close').onclick=()=>$('modal').classList.add('hidden');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.add('hidden');};
