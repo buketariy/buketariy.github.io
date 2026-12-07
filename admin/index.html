@@ -109,11 +109,16 @@ header{padding:8px 0 14px}
 #cashflowForm #cashDate,
 #cashflowForm #cashType{
   display:block;
-  width:100%;
   min-width:0;
   max-width:100%;
   height:46px;
   box-sizing:border-box;
+}
+#cashflowForm #cashDate{
+  width:calc(100% - 28px);
+}
+#cashflowForm #cashType{
+  width:100%;
 }
 #cashflowForm .field:has(#cashDate){
   min-width:0;
