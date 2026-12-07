@@ -25,7 +25,7 @@ jobs:
           const assert = require('node:assert/strict');
           const source = fs.readFileSync('src/index.js', 'utf8');
           const start = source.indexOf('function parseFlowerRequests(');
-          const end = source.indexOf('\\n}\\n', start) + 2;
+          const end = source.indexOf('\n}\n', start) + 2;
           if (start < 0 || end < 2) throw new Error('Flower parser function not found');
           const parseFlowerRequests = new Function(source.slice(start, end) + '; return parseFlowerRequests;')();
           const cases = [
