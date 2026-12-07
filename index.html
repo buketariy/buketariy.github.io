@@ -283,7 +283,7 @@ footer{border-top-color:rgba(143,105,78,.13)}
 <label class="ck"><input type="checkbox" id="cs" required><span>Я даю согласие на обработку моих персональных данных на условиях <a href="#" data-lg="consent">согласия</a>. Подробнее в <a href="#" data-lg="privacy">Политике конфиденциальности</a>.</span></label>
 <label class="ck"><input type="checkbox" id="rm"><span>Запомнить мои данные на этом устройстве (по желанию)</span></label>
 <button class="btn" type="submit">Отправить заявку</button>
-<small class="note">После отправки заявка автоматически поступит в нашу систему и рабочий Telegram. Мы свяжемся с вами для подтверждения заказа.</small>
+<small class="note">После отправки заявка сохраняется в нашей системе. Мы свяжемся с вами для подтверждения заказа.</small>
 </form>
 <div class="ov c" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtt"><div class="pn done-modal"><div class="dh"><b id="dtt">Заказ принят!</b><button class="x" id="doneClose" type="button" aria-label="Закрыть">✕</button></div><div style="text-align:center;padding:18px 4px 8px"><div style="font-size:42px;line-height:1.2;margin-bottom:12px" aria-hidden="true">🌷</div><p class="note" id="dn" style="margin:0 0 20px">Заявка сохранена. Выберите удобный мессенджер, чтобы связаться с нами по заказу.</p><div class="channel-actions"><a class="btn full" id="doneTelegram" href="https://t.me/buketarii_tomsk" target="_blank" rel="noopener">Продолжить в Telegram</a><button class="btn o full" id="doneMax" type="button" disabled>MAX — ссылка скоро появится</button></div><p class="channel-hint" id="doneChannelHint">Заказ уже сохранён в системе. Выбор мессенджера не влияет на его приём.</p><button class="btn o full" id="doneOk" type="button" style="margin-top:14px">Готово</button></div></div></div>
 <h2 id="contacts">Контакты</h2>
@@ -471,7 +471,7 @@ lastCreatedOrderId=id;
 // Сначала показываем подтверждение: локальная история не должна мешать приёму заказа.
 $('doneTelegram').href='https://t.me/'+TG;$('doneMax').disabled=!(MAXLINK&&/^https:\/\//.test(MAXLINK));$('doneMax').textContent=$('doneMax').disabled?'MAX — ссылка скоро появится':'Продолжить в MAX';
 $('dtt').textContent='Заказ принят!';
-$('dn').textContent='Заявка сохранена. Мы уже получили её в рабочую систему и Telegram и свяжемся с вами для подтверждения заказа.';
+$('dn').textContent=result.telegramNotified?'Заявка сохранена. Уведомление отправлено в рабочий Telegram. Выберите удобный мессенджер, чтобы связаться с нами по заказу.':'Заявка сохранена в системе. Автоматическое уведомление в рабочий Telegram не подтверждено. Выберите удобный мессенджер, чтобы связаться с нами по заказу.';
 $('done').hidden=false;
 $('done').scrollIntoView({behavior:'smooth',block:'center'});
 // Локальная история и очистка корзины — вспомогательные действия.
