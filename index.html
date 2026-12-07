@@ -300,6 +300,7 @@ var TG="buketarii_tomsk"; // публичный контакт, не токен 
 var TURNSTILE_SITE_KEY="";
 var turnstileToken="";
 var turnstileWidgetId=null;
+var COMPLIANCE_REVIEWED=false; // включать только после проверки локализации ПДн, уведомления РКН и трансграничной передачи
 var lastCreatedOrderId="";
 var MAXLINK=""; // ссылка на профиль в MAX, например https://max.ru/u/...
 var LEGAL={op:"",addr:"",email:"",seller:"",sellerid:"",term:"",place:"",hosting:"",tg:""}; // только проверенные сведения
@@ -367,6 +368,7 @@ function updateOrderGate(){
  var button=F.querySelector('button[type="submit"]');
  var reasons=[];
  if(!LEGAL_READY)reasons.push('не заполнены и не проверены юридические сведения');
+ if(!COMPLIANCE_REVIEWED)reasons.push('не подтверждена юридическая проверка обработки персональных данных');
  if(!TURNSTILE_SITE_KEY)reasons.push('не настроена проверка Cloudflare Turnstile');
  if(!turnstileToken)reasons.push('пройдите проверку безопасности');
  $('legalGate').textContent=reasons.length?'Отправка заявок отключена: '+reasons.join('; ')+'.':'';
