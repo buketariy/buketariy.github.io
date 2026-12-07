@@ -238,7 +238,7 @@ async function adminRoute(request,env,url){
   if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
-  const itemId=Number(url.pathname.split("/").pop()),minStock=Number(body.minStock),isActive=body.isActive;
+  const itemId=Number(url.pathname.split("/").pop()),minStock=body.minStock===undefined?undefined:Number(body.minStock),isActive=body.isActive;
   if(!Number.isSafeInteger(itemId)||itemId<1)return json({ok:false,error:"Некорректный номер позиции"},400);
   if(minStock!==undefined&&(!Number.isFinite(minStock)||minStock<0||minStock>100000000))return json({ok:false,error:"Минимальный остаток должен быть неотрицательным числом"},400);
   if(isActive!==undefined&&typeof isActive!=="boolean")return json({ok:false,error:"Некорректный статус позиции"},400);
