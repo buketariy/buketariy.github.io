@@ -224,5 +224,42 @@ class D1SchemaTests(unittest.TestCase):
             )
 
 
+    def test_multi_item_inventory_batch_rolls_back_every_prior_deduction(self):
+        self.db.execute("INSERT INTO inventory_items(name,category,unit) VALUES('Лилия','flowers','стебель')")
+        self.db.execute(
+            "INSERT INTO inventory_batches(item_id,qty_received,qty_remaining,unit_cost,supplier) "
+            "VALUES(2,1,1,200,'Тестовый поставщик')"
+        )
+        self.db.execute(
+            "INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost) "
+            "VALUES(2,2,'receipt',1,200)"
+        )
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.db:
+                self.db.execute(
+                    "INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id) "
+                    "VALUES(1,1,'consumption',-2,100,1)"
+                )
+                self.db.execute(
+                    "INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id) "
+                    "VALUES(2,2,'consumption',-2,200,1)"
+                )
+
+        rose_remaining = self.db.execute(
+            "SELECT qty_remaining FROM inventory_batches WHERE id=1"
+        ).fetchone()[0]
+        lily_remaining = self.db.execute(
+            "SELECT qty_remaining FROM inventory_batches WHERE id=2"
+        ).fetchone()[0]
+        order_consumptions = self.db.execute(
+            "SELECT COUNT(*) FROM inventory_movements WHERE order_id=1 AND movement_type='consumption'"
+        ).fetchone()[0]
+
+        self.assertEqual(rose_remaining, 10)
+        self.assertEqual(lily_remaining, 1)
+        self.assertEqual(order_consumptions, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
