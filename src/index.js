@@ -132,6 +132,12 @@ async function notifyTelegramOrder(env, order) {
   }
 }
 function validInteger(value,min=0,max=100000000){return Number.isSafeInteger(value)&&value>=min&&value<=max;}
+async function publicOrderIdForKey(key){
+ if(!key)return "BK-"+crypto.randomUUID().replaceAll("-","").slice(0,10).toUpperCase();
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+ const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("").slice(0,24).toUpperCase();
+ return "BK-"+hex;
+}
 const SESSION_TTL_SECONDS=8*60*60;
 function base64url(bytes){let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
 function fromBase64url(value){const normalized=value.replace(/-/g,"+").replace(/_/g,"/");const binary=atob(normalized+"=".repeat((4-normalized.length%4)%4));return Uint8Array.from(binary,char=>char.charCodeAt(0));}
@@ -787,14 +793,7 @@ export default {
     const commentItems=parsedComment.items.map(item=>({...item,unitPrice:0,lineTotal:0,source:"comment",priceConfirmed:false}));
     normalizedItems.push(...commentItems);
     const commentParseStatus=parsedComment.needsReview?"manual_review":(commentItems.length?"parsed":"not_applicable");
-    let publicId;
-    if (idempotencyKey) {
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(idempotencyKey));
-      const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 24).toUpperCase();
-      publicId = "BK-" + hex;
-    } else {
-      publicId = "BK-" + crypto.randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
-    }
+    const publicId = await publicOrderIdForKey(idempotencyKey);
     const existingOrder = await env.DB.prepare("SELECT public_id FROM orders WHERE public_id=?").bind(publicId).first();
     if (existingOrder) return json({ ok: true, publicId, saved: true, duplicate: true, telegramNotified: null }, 200);
 
