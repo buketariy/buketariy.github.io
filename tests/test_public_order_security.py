@@ -76,6 +76,10 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertIn('completed:[],cancelled:[]', status_route)
         self.assertIn("Недопустимый переход статуса", status_route)
 
+    def test_admin_status_dropdown_only_shows_server_allowed_transitions(self):
+        admin = (ROOT / "admin" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('filter(([k])=>k===o.status||({new:["accepted","cancelled"],accepted:["in_progress","cancelled"],in_progress:["completed"],completed:[],cancelled:[]}[o.status]||[]).includes(k))', admin)
+
     def test_all_admin_mutations_have_a_central_origin_guard(self):
         guard = 'if(!["GET","HEAD","OPTIONS"].includes(request.method)&&!sameOrigin(request,url))'
         self.assertIn(guard, WORKER)
