@@ -71,7 +71,7 @@ npx wrangler d1 time-travel restore buketariy-orders --timestamp=<RFC3339-timest
 
 ## Remaining production configuration
 
-- Create a Cloudflare Turnstile widget for the final storefront hostname. Set its public site key in `TURNSTILE_SITE_KEY` in `index.html` and set the private secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`. The Worker verifies each token server-side.
+- Create a Cloudflare Turnstile widget for the final storefront hostname. Set its public site key in `TURNSTILE_SITE_KEY` in `index.html` and set the private secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`. The Worker verifies each token server-side. The form remains disabled until both the site key and the legal configuration are populated and the customer completes the challenge.
 - Apply migration `0010_public_order_rate_limits.sql` after inspecting the remote migration ledger and taking a backup. The Worker limits public order submissions to five per IP per minute using a SHA-256 digest; raw IP addresses are not stored.
 - Fill the seller and personal-data-operator fields in the `LEGAL` configuration in `index.html`; review the published legal documents before accepting real customer data.
 - Set `MAXLINK` in `index.html` to the real business contact URL in MAX. Until then, the MAX option remains disabled after checkout.
