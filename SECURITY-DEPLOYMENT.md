@@ -56,7 +56,7 @@ PRAGMA table_info(inventory_movements);
 - admin_login_rate_limits и idx_admin_login_rate_limits_window уже существуют — миграцию 0011 повторно выполнять не требуется.
 - Отсутствуют orders.comment_parse_status, order_items.source, order_items.price_confirmed, actor-поля в order_events, складские таблицы/триггеры, cash_transactions и public_order_rate_limits.
 
-Для этой конкретной схемы добавлен одноразовый SQL-файл [docs/D1-REPAIR-EXISTING.sql](./D1-REPAIR-EXISTING.sql). Он собран из миграций 0004–0010 с исключением уже существующих объектов 0002, 0003 и 0011. Это не Wrangler migration: файл предназначен для ручного восстановления существующей базы после экспорта резервной копии.
+Для этой конкретной схемы добавлен одноразовый SQL-файл [docs/D1-REPAIR-EXISTING.sql](docs/D1-REPAIR-EXISTING.sql). Он собран из миграций 0004–0010 с исключением уже существующих объектов 0002, 0003 и 0011. Это не Wrangler migration: файл предназначен для ручного восстановления существующей базы после экспорта резервной копии.
 
 **Не запускать повторно.** Выполнять строго по порядку; при первой ошибке остановиться. После успешного выполнения повторить sqlite_master и PRAGMA-проверки. Историю d1_migrations этот файл намеренно не создаёт и не подделывает: согласование Wrangler migration history — отдельный шаг, который нельзя безопасно выполнить без проверки через Wrangler CLI и резервной копии.
 
