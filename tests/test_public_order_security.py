@@ -1,0 +1,48 @@
+from pathlib import Path
+import re
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FRONTEND = (ROOT / "index.html").read_text(encoding="utf-8")
+WORKER = (ROOT / "src" / "index.js").read_text(encoding="utf-8")
+
+
+class PublicOrderSecurityTests(unittest.TestCase):
+    def test_public_frontend_does_not_contain_telegram_credentials_or_api_calls(self):
+        forbidden = (
+            "TELEGRAM_BOT_TOKEN",
+            "TELEGRAM_CHAT_ID",
+            "api.telegram.org",
+            "sendMessage",
+        )
+        for value in forbidden:
+            with self.subTest(value=value):
+                self.assertNotIn(value, FRONTEND)
+
+    def test_order_submission_uses_the_worker_route(self):
+        self.assertRegex(FRONTEND, r"fetch\(['\"]\/api\/orders['\"]")
+        self.assertIn('url.pathname !== "/api/orders"', WORKER)
+
+    def test_telegram_delivery_uses_worker_environment_secrets(self):
+        self.assertIn("env.TELEGRAM_BOT_TOKEN", WORKER)
+        self.assertIn("env.TELEGRAM_CHAT_ID", WORKER)
+        self.assertIn("https://api.telegram.org/bot", WORKER)
+        self.assertRegex(
+            WORKER,
+            r"const telegramNotified = await notifyTelegramOrder\(env,",
+        )
+
+    def test_client_channel_choice_uses_the_same_order_route(self):
+        self.assertRegex(
+            FRONTEND,
+            r"fetch\('/api/orders/'\+encodeURIComponent\(lastCreatedOrderId\)\+'/channel'",
+        )
+        self.assertRegex(
+            WORKER,
+            r"^\\/api\\/orders\\/\(BK-\[A-Z0-9\]\+\)\\/channel\$",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
