@@ -182,9 +182,10 @@ async function adminRoute(request,env,url){
   let order=null;
   if(orderPublicId){order=await env.DB.prepare("SELECT id FROM orders WHERE public_id=?").bind(orderPublicId).first();if(!order)return json({ok:false,error:"Связанный заказ не найден"},404);}
   try{
-   const result=await env.DB.prepare("INSERT INTO cash_transactions(transaction_date,transaction_type,category,amount,order_id,payment_method,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(transactionDate,transactionType,category,amount,order?.id||null,paymentMethod,note,session.role,session.employeeId,session.name).run();
-   if(order)await env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?)").bind(order.id,"cash_transaction",((transactionType==="income"?"Поступление":"Выплата")+" "+amount+" ₽ · "+category),session.role,session.employeeId,session.name).run();
-   return json({ok:true,saved:true,id:result.meta?.last_row_id||null});
+   const statements=[env.DB.prepare("INSERT INTO cash_transactions(transaction_date,transaction_type,category,amount,order_id,payment_method,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(transactionDate,transactionType,category,amount,order?.id||null,paymentMethod,note,session.role,session.employeeId,session.name)];
+   if(order)statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?)").bind(order.id,"cash_transaction",((transactionType==="income"?"Поступление":"Выплата")+" "+amount+" ₽ · "+category),session.role,session.employeeId,session.name));
+   const results=await env.DB.batch(statements);
+   return json({ok:true,saved:true,id:results[0]?.meta?.last_row_id||null});
   }catch(error){console.error("Cash transaction save failed",{message:String(error?.message||error).slice(0,250)});return json({ok:false,error:"Не удалось сохранить денежную операцию"},500);}
  }
  const cashDeleteMatch=url.pathname.match(/^\/api\/admin\/cashflow\/(\d+)$/);
@@ -194,8 +195,9 @@ async function adminRoute(request,env,url){
   const id=Number(cashDeleteMatch[1]);if(!Number.isSafeInteger(id)||id<1)return json({ok:false,error:"Некорректная операция"},400);
   const transaction=await env.DB.prepare("SELECT id,order_id,transaction_type,amount,category FROM cash_transactions WHERE id=?").bind(id).first();
   if(!transaction)return json({ok:false,error:"Операция не найдена"},404);
-  await env.DB.prepare("DELETE FROM cash_transactions WHERE id=?").bind(id).run();
-  if(transaction.order_id)await env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?)").bind(transaction.order_id,"cash_transaction_deleted","Удалена денежная операция: "+transaction.transaction_type+" "+transaction.amount+" ₽ · "+transaction.category,session.role,session.employeeId,session.name).run();
+  const statements=[env.DB.prepare("DELETE FROM cash_transactions WHERE id=?").bind(id)];
+  if(transaction.order_id)statements.push(env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,?,?,?,?,?)").bind(transaction.order_id,"cash_transaction_deleted","Удалена денежная операция: "+transaction.transaction_type+" "+transaction.amount+" ₽ · "+transaction.category,session.role,session.employeeId,session.name));
+  await env.DB.batch(statements);
   return json({ok:true,deleted:true});
  }
 
