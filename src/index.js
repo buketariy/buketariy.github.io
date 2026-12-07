@@ -162,7 +162,20 @@ async function adminRoute(request,env,url){
  if(url.pathname==="/api/admin/login"&&request.method==="POST"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   if(!env.ADMIN_PASSWORD||!env.ADMIN_SESSION_SECRET)return json({ok:false,error:"Не настроены секреты главного администратора"},503);
-  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const contentType=request.headers.get("Content-Type")||"";
+  if(!contentType.toLowerCase().includes("application/json"))return json({ok:false,error:"Expected application/json"},415);
+  const declaredLength=Number(request.headers.get("Content-Length")||0);
+  if(declaredLength>8000)return json({ok:false,error:"Request too large"},413);
+  const loginIp=request.headers.get("CF-Connecting-IP")||"unknown";
+  const loginIpDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(loginIp));
+  const loginIpHash=Array.from(new Uint8Array(loginIpDigest),byte=>byte.toString(16).padStart(2,"0")).join("");
+  const loginWindow=Math.floor(Date.now()/900000);
+  const loginLimit=await env.DB.prepare("INSERT INTO admin_login_rate_limits(ip_hash,window_15m,request_count) VALUES(?,?,1) ON CONFLICT(ip_hash,window_15m) DO UPDATE SET request_count=request_count+1 WHERE request_count<5").bind(loginIpHash,loginWindow).run();
+  if(!loginLimit.meta?.changes)return json({ok:false,error:"Слишком много попыток входа. Подождите 15 минут."},429);
+  await env.DB.prepare("DELETE FROM admin_login_rate_limits WHERE window_15m<?").bind(loginWindow-2).run();
+  let rawBody;try{rawBody=await request.text();if(new TextEncoder().encode(rawBody).length>8000)return json({ok:false,error:"Request too large"},413);}catch{return json({ok:false,error:"Invalid request body"},400);}
+  let body;try{body=JSON.parse(rawBody);}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  if(!body||typeof body!=="object"||Array.isArray(body))return json({ok:false,error:"Invalid login payload"},400);
   const username=text(body.username,50).toLowerCase(),password=text(body.password,300);let payload="";
   if(username){const employee=await env.DB.prepare("SELECT id,name,password_hash,is_active FROM employees WHERE username=? COLLATE NOCASE").bind(username).first();if(!employee||!employee.is_active||!(await verifyPassword(password,employee.password_hash)))return json({ok:false,error:"Неверный логин или пароль"},401);payload="employee:"+employee.id+":"+String(Math.floor(Date.now()/1000)+SESSION_TTL_SECONDS);}
   else{const a=new TextEncoder().encode(password),b=new TextEncoder().encode(env.ADMIN_PASSWORD);let mismatch=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)mismatch|=(a[i]||0)^(b[i]||0);if(mismatch!==0)return json({ok:false,error:"Неверный пароль главного администратора"},401);payload="owner::"+String(Math.floor(Date.now()/1000)+SESSION_TTL_SECONDS);}
@@ -217,7 +230,7 @@ async function adminRoute(request,env,url){
 
  if(url.pathname==="/api/admin/system-check"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Проверка запуска доступна только главному администратору"},403);
-  const requiredTables=["orders","order_items","order_events","employees","inventory_items","inventory_batches","inventory_movements","inventory_recipes","inventory_order_deductions","order_item_costs","order_direct_costs","cash_transactions","public_order_rate_limits"];
+  const requiredTables=["orders","order_items","order_events","employees","inventory_items","inventory_batches","inventory_movements","inventory_recipes","inventory_order_deductions","order_item_costs","order_direct_costs","cash_transactions","public_order_rate_limits","admin_login_rate_limits"];
   const tableRows=await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all();
   const existing=new Map((tableRows.results||[]).map(row=>[row.name,String(row.sql||"").toLowerCase()]));
   const missingTables=requiredTables.filter(name=>!existing.has(name));
