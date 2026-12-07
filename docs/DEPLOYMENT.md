@@ -31,6 +31,7 @@ Cloudflare documents that the migration command applies unapplied files in seque
 - `0007_inventory_movement_audit.sql`
 - `0008_order_event_actor.sql`
 - `0009_cash_transactions.sql`
+- `0010_public_order_rate_limits.sql`
 
 The cashflow screen requires `cash_transactions`, created by migration `0009`. The admin launch check reports whether this table exists.
 
@@ -43,9 +44,10 @@ npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put ADMIN_SESSION_SECRET
 npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_CHAT_ID
+npx wrangler secret put TURNSTILE_SECRET_KEY
 ```
 
-The launch check verifies that these bindings are present. It cannot verify that the Telegram bot can actually deliver a message; place a test order after configuration.
+The launch check verifies that these bindings are present. The public order endpoint refuses submissions until Turnstile is configured. It cannot verify that the Telegram bot can actually deliver a message; place a test order after configuration.
 
 ## Backup and recovery
 
@@ -69,6 +71,8 @@ npx wrangler d1 time-travel restore buketariy-orders --timestamp=<RFC3339-timest
 
 ## Remaining production configuration
 
+- Create a Cloudflare Turnstile widget for the final storefront hostname. Set its public site key in `TURNSTILE_SITE_KEY` in `index.html` and set the private secret with `npx wrangler secret put TURNSTILE_SECRET_KEY`. The Worker verifies each token server-side.
+- Apply migration `0010_public_order_rate_limits.sql` after inspecting the remote migration ledger and taking a backup. The Worker limits public order submissions to five per IP per minute using a SHA-256 digest; raw IP addresses are not stored.
 - Fill the seller and personal-data-operator fields in the `LEGAL` configuration in `index.html`; review the published legal documents before accepting real customer data.
 - Set `MAXLINK` in `index.html` to the real business contact URL in MAX. Until then, the MAX option remains disabled after checkout.
 - Replace temporary catalog imagery with approved real bouquet photos and confirm that each image matches the actual product.
@@ -77,4 +81,4 @@ npx wrangler d1 time-travel restore buketariy-orders --timestamp=<RFC3339-timest
 
 ## Validation
 
-The GitHub Actions workflow `Validate application source` checks Worker module syntax and inline storefront/admin JavaScript syntax. A successful syntax check is not a substitute for testing against the production D1 database or verifying Cloudflare secrets and integrations.
+The GitHub Actions workflow `Validate application source` checks Worker module syntax and inline storefront/admin JavaScript syntax. Worker responses include HSTS, nosniff, Referrer-Policy, Permissions-Policy, and a Content-Security-Policy-Report-Only policy; the latter remains report-only because the storefront currently contains inline scripts and styles. Review CSP reports before enforcing it. A successful syntax check is not a substitute for testing against the production D1 database or verifying Cloudflare secrets and integrations.
