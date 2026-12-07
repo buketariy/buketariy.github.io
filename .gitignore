@@ -1,0 +1,17 @@
+# Local secrets and environment files
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+
+# Local Wrangler and build artifacts
+.wrangler/
+node_modules/
+
+# Local databases and backups
+*.sqlite
+*.sqlite3
+*.db
+backup*.sql
+backups/
