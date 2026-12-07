@@ -210,11 +210,13 @@ async function adminRoute(request,env,url){
  if(url.pathname==="/api/admin/system-check"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Проверка запуска доступна только главному администратору"},403);
   const requiredTables=["orders","order_items","order_events","employees","inventory_items","inventory_batches","inventory_movements","inventory_recipes","inventory_order_deductions","order_item_costs","order_direct_costs","cash_transactions"];
-  const tableRows=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
-  const existing=new Set((tableRows.results||[]).map(row=>row.name));
+  const tableRows=await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all();
+  const existing=new Map((tableRows.results||[]).map(row=>[row.name,String(row.sql||"").toLowerCase()]));
   const missingTables=requiredTables.filter(name=>!existing.has(name));
+  const requiredColumns={orders:["order_description","recipient_phone","comment_parse_status","channel","public_id","updated_at"],order_items:["source","price_confirmed"],inventory_movements:["batch_id","actor_role","actor_employee_id","actor_name"],order_events:["actor_role","actor_employee_id","actor_name"],cash_transactions:["actor_role","actor_employee_id","actor_name","transaction_date","transaction_type","amount"]};
+  const missingColumns=Object.entries(requiredColumns).flatMap(([table,columns])=>columns.filter(column=>existing.has(table)&&!new RegExp("\\b"+column+"\\b").test(existing.get(table))).map(column=>table+"."+column));
   const secrets={adminPassword:Boolean(env.ADMIN_PASSWORD),sessionSecret:Boolean(env.ADMIN_SESSION_SECRET),telegramBotToken:Boolean(env.TELEGRAM_BOT_TOKEN),telegramChatId:Boolean(env.TELEGRAM_CHAT_ID)};
-  return json({ok:true,requiredTables,missingTables,secrets,databaseReady:missingTables.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
+  return json({ok:true,requiredTables,missingTables,missingColumns,secrets,databaseReady:missingTables.length===0&&missingColumns.length===0,telegramReady:secrets.telegramBotToken&&secrets.telegramChatId,adminAuthReady:secrets.adminPassword&&secrets.sessionSecret});
  }
  if(url.pathname==="/api/admin/alerts"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Центр сигналов доступен только главному администратору"},403);
