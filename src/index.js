@@ -634,7 +634,7 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
      for(const batch of batches.results||[]){
       if(left<=1e-8)break;
       const take=Math.min(left,Number(batch.qty_remaining));left-=take;totalCost+=take*Number(batch.unit_cost);
-      statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,'consumption',?,?,?,?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,order.id,"Списание по заказу "+statusMatch[1],session.role,session.employeeId,session.name));
+      statements.push(env.DB.prepare("INSERT INTO inventory_movements(item_id,batch_id,movement_type,qty_delta,unit_cost,order_id,note,actor_role,actor_employee_id,actor_name) VALUES(?,?,'consumption',?,?,?,?,?,?,?)").bind(itemId,batch.id,-take,batch.unit_cost,order.id,"Списание по заказу "+statusMatch[1],session.role,session.employeeId,session.name));
      }
      let allocatedCost=0;
      for(let index=0;index<parts.length;index++){
