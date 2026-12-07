@@ -736,13 +736,13 @@ export default {
 
       await env.DB.batch(statements);
 
-      await notifyTelegramOrder(env, {
+      const telegramNotified = await notifyTelegramOrder(env, {
         publicId, customerName, customerPhone, recipientPhone, orderDescription,
         deliveryAddress, deliveryDate, deliveryTime, customerComment, channel,
         totalAmount, items: normalizedItems, hasUnpricedItems: commentItems.length > 0
       });
 
-      return json({ ok: true, publicId, saved: true }, 201);
+      return json({ ok: true, publicId, saved: true, telegramNotified }, 201);
     } catch (error) {
       console.error("Order creation transaction failed", { message: String(error?.message || error).slice(0, 300) });
       return json({ ok: false, error: "Could not save order" }, 500);
