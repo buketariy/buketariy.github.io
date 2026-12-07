@@ -131,6 +131,14 @@ async function notifyTelegramOrder(env, order) {
     return false;
   }
 }
+const CATALOG_PRICES = {
+  "Красные розы и розовая гортензия|M":6270,"Красные розы и розовая гортензия|L":8830,
+  "Нежные розы и гортензия|M":4920,"Нежные розы и гортензия|L":6270,
+  "Красные розы и белая гортензия|M":6270,"Красные розы и белая гортензия|L":8830,
+  "Красные розы с гипсофилой|15 шт":3850,"Красные розы с гипсофилой|25 шт":5350,
+  "Розы и бордовые хризантемы|M":4920,"Розы и бордовые хризантемы|L":6390,
+  "Алые розы и гортензия|M":5380,"Алые розы и гортензия|L":8830
+};
 function validInteger(value,min=0,max=100000000){return Number.isSafeInteger(value)&&value>=min&&value<=max;}
 async function publicOrderIdForKey(key){
  if(!key)return "BK-"+crypto.randomUUID().replaceAll("-","").slice(0,10).toUpperCase();
@@ -792,7 +800,6 @@ async function handleRequest(request, env) {
     const channel = body.channel;
     const idempotencyKey = text(body.idempotencyKey, 100);
     if (idempotencyKey && !/^[A-Za-z0-9-]{16,100}$/.test(idempotencyKey)) return json({ ok: false, error: "Invalid idempotency key" }, 400);
-    const totalAmount = body.totalAmount ?? 0;
     const items = Array.isArray(body.items) ? body.items : [];
 
     if (!customerName || customerName.length > 60 || !customerPhone || !orderDescription || !deliveryAddress || deliveryAddress.length > 200 || customerComment.length > 500 || !deliveryDate || !allowedDeliveryTimes.includes(deliveryTime)) {
@@ -803,20 +810,23 @@ async function handleRequest(request, env) {
     if (!["telegram", "max"].includes(channel)) {
       return json({ ok: false, error: "Invalid channel" }, 400);
     }
-    if (!validInteger(totalAmount) || items.length > 50) {
-      return json({ ok: false, error: "Invalid amount or item count" }, 400);
-    }
+    if (items.length > 50) return json({ ok: false, error: "Too many order items" }, 400);
 
+    let totalAmount = 0;
     const normalizedItems = [];
     for (const item of items) {
       const productName = text(item.productName, 200);
       const quantity = item.quantity;
-      const unitPrice = item.unitPrice;
-      const lineTotal = item.lineTotal;
-      if (!productName || !validInteger(quantity, 1, 1000) ||
-          !validInteger(unitPrice) || !validInteger(lineTotal)) {
-        return json({ ok: false, error: "Invalid order item" }, 400);
+      const match = productName.match(/^(.*) \\((M|L|15 шт|25 шт)\\)$/);
+      const unitPrice = match ? CATALOG_PRICES[match[1] + "|" + match[2]] : undefined;
+      if (!productName || !validInteger(quantity, 1, 1000) || !validInteger(unitPrice, 1, 10000000)) {
+        return json({ ok: false, error: "В корзине есть неизвестный товар или размер. Обновите страницу и соберите заказ заново." }, 400);
       }
+      const lineTotal = unitPrice * quantity;
+      if (!Number.isSafeInteger(lineTotal) || lineTotal > 100000000 || totalAmount + lineTotal > 100000000) {
+        return json({ ok: false, error: "Сумма заказа слишком велика" }, 400);
+      }
+      totalAmount += lineTotal;
       normalizedItems.push({ productName, quantity, unitPrice, lineTotal, source:"catalog", priceConfirmed:true });
     }
 
