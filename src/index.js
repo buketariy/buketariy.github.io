@@ -362,9 +362,22 @@ async function adminRoute(request,env,url){
  const detailMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)$/);
  if(detailMatch&&request.method==="GET"){
   const order=await env.DB.prepare("SELECT * FROM orders WHERE public_id=?").bind(detailMatch[1]).first();if(!order)return json({ok:false,error:"Заявка не найдена"},404);if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
-  const items=await env.DB.prepare("SELECT * FROM order_items WHERE order_id=? ORDER BY id").bind(order.id).all(),events=await env.DB.prepare("SELECT * FROM order_events WHERE order_id=? ORDER BY id DESC").bind(order.id).all();return json({ok:true,order,items:items.results||[],events:events.results||[]});
+  const items=await env.DB.prepare("SELECT * FROM order_items WHERE order_id=? ORDER BY id").bind(order.id).all(),events=await env.DB.prepare("SELECT * FROM order_events WHERE order_id=? ORDER BY id DESC").bind(order.id).all(),directCosts=await env.DB.prepare("SELECT packaging_cost,other_cost,note FROM order_direct_costs WHERE order_id=?").bind(order.id).first();return json({ok:true,order,items:items.results||[],events:events.results||[],directCosts:directCosts||{packaging_cost:0,other_cost:0,note:""}});
  }
-const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/items$/);
+const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/direct-costs$/);
+ if(directCostsMatch&&request.method==="PUT"){
+  if(role!=="owner")return json({ok:false,error:"Недостаточно прав"},403);
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
+  let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
+  const packagingCost=Number(body.packagingCost),otherCost=Number(body.otherCost),note=text(body.note,500);
+  if(!Number.isSafeInteger(packagingCost)||packagingCost<0||packagingCost>10000000||!Number.isSafeInteger(otherCost)||otherCost<0||otherCost>10000000)return json({ok:false,error:"Расходы должны быть целыми неотрицательными суммами до 10 000 000 ₽"},400);
+  const order=await env.DB.prepare("SELECT id,assigned_employee_id FROM orders WHERE public_id=?").bind(directCostsMatch[1]).first();
+  if(!order)return json({ok:false,error:"Заявка не найдена"},404);
+  if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
+  await env.DB.prepare("INSERT INTO order_direct_costs(order_id,packaging_cost,other_cost,note,updated_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(order_id) DO UPDATE SET packaging_cost=excluded.packaging_cost,other_cost=excluded.other_cost,note=excluded.note,updated_at=datetime('now')").bind(order.id,packagingCost,otherCost,note).run();
+  return json({ok:true,saved:true});
+ }
+ const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/items$/);
  if(itemsMatch&&request.method==="POST"){
   if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400);}
