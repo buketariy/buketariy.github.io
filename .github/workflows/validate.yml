@@ -45,6 +45,8 @@ jobs:
           }
           console.log(`Passed ${cases.length} custom-order parser cases`);
           NODE
+      - name: Test D1 migrations and inventory triggers
+        run: python tests/test_d1_schema.py
       - name: Check storefront and admin scripts
         run: |
           node <<'NODE'
