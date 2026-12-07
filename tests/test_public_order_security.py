@@ -54,5 +54,18 @@ class PublicOrderSecurityTests(unittest.TestCase):
         self.assertIn('request_count<5', WORKER)
         self.assertIn('SHA-256', WORKER)
 
+
+    def test_admin_login_is_rate_limited_and_payload_is_bounded(self):
+        login_route = WORKER.index('if(url.pathname==="/api/admin/login"')
+        rate_limit = WORKER.index('INSERT INTO admin_login_rate_limits')
+        login_verify = WORKER.index('verifyPassword(password,employee.password_hash)')
+        self.assertLess(login_route, rate_limit)
+        self.assertLess(rate_limit, login_verify)
+        self.assertIn('request_count<5', WORKER)
+        self.assertIn('900000', WORKER)
+        self.assertIn('Content-Length', WORKER)
+        self.assertIn('Request too large', WORKER)
+        self.assertIn('"admin_login_rate_limits"', WORKER)
+
 if __name__ == "__main__":
     unittest.main()
