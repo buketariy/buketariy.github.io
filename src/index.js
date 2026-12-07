@@ -155,10 +155,11 @@ async function adminRoute(request,env,url){
   const sig=await signSession(payload,env.ADMIN_SESSION_SECRET),token=base64url(new TextEncoder().encode(payload))+"."+sig;
   return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin="+token+"; Path=/; Max-Age="+SESSION_TTL_SECONDS+"; HttpOnly; Secure; SameSite=Strict"}});
  }
- if(url.pathname==="/api/admin/logout"&&request.method==="POST")return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"}});
+ if(url.pathname==="/api/admin/logout"&&request.method==="POST"){if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","set-cookie":"buketariy_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"}});}
  const session=await validAdminSession(request,env);if(!session)return json({ok:false,error:"Требуется вход администратора"},401);
  const role=session.role,today=tomskDate();
- if(url.pathname==="/api/admin/telegram-test"&&request.method==="GET"){
+ if(url.pathname==="/api/admin/telegram-test"&&request.method==="POST"){
+  if(!sameOrigin(request,url))return json({ok:false,error:"Origin not allowed"},403);
   if(role!=="owner")return json({ok:false,error:"Только главный администратор может проверять Telegram"},403);
   if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)return json({ok:false,error:"Не найдены TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID в окружении Worker"},503);
   try{
