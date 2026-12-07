@@ -503,7 +503,7 @@ clearOrderIdempotencyKey();
 var id=result.publicId;
 lastCreatedOrderId=id;
 turnstileToken='';
-if(window.turnstile&&turnstileWidgetId!==null)window.turnstile.reset(turnstileWidgetId);
+try{if(window.turnstile&&turnstileWidgetId!==null)window.turnstile.reset(turnstileWidgetId);}catch(resetError){console.warn('Turnstile widget reset failed after order save.');}
 // Сначала показываем подтверждение: локальная история не должна мешать приёму заказа.
 $('doneTelegram').href='https://t.me/'+TG;$('doneMax').disabled=!(MAXLINK&&/^https:\/\//.test(MAXLINK));$('doneMax').textContent=$('doneMax').disabled?'MAX — ссылка скоро появится':'Продолжить в MAX';
 $('dtt').textContent='Заказ принят!';
