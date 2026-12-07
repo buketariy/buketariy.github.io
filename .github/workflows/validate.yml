@@ -76,9 +76,9 @@ jobs:
           const storefront = fs.readFileSync('index.html', 'utf8');
           const worker = fs.readFileSync('src/index.js', 'utf8');
           assert.equal(storefront.includes('api.telegram.org'), false, 'Telegram API must never be called from the browser');
-          assert.equal(/bot\\d{5,}:[A-Za-z0-9_-]{20,}/.test(storefront), false, 'Bot token-like value found in storefront');
-          assert.match(worker, /env\\.TURNSTILE_SECRET_KEY/);
-          assert.match(worker, /body\\.website/);
+          assert.equal(/bot\d{5,}:[A-Za-z0-9_-]{20,}/.test(storefront), false, 'Bot token-like value found in storefront');
+          assert.match(worker, /env\.TURNSTILE_SECRET_KEY/);
+          assert.match(worker, /body\.website/);
           assert.match(worker, /public_order_rate_limits/);
           assert.match(worker, /Content-Security-Policy-Report-Only/);
           assert.match(worker, /Strict-Transport-Security/);
