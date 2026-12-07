@@ -1,0 +1,9 @@
+exclude:
+  - src/
+  - migrations/
+  - docs/
+  - tests/
+  - wrangler.jsonc
+  - README.md
+  - .assetsignore
+  - .github/
