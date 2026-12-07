@@ -18,6 +18,33 @@ jobs:
           node-version: 22
       - name: Check Cloudflare Worker syntax
         run: node --check --input-type=module < src/index.js
+      - name: Test free-text flower parser
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const source = fs.readFileSync('src/index.js', 'utf8');
+          const start = source.indexOf('function parseFlowerRequests(');
+          const end = source.indexOf('\\n}\\n', start) + 2;
+          if (start < 0 || end < 2) throw new Error('Flower parser function not found');
+          const parseFlowerRequests = new Function(source.slice(start, end) + '; return parseFlowerRequests;')();
+          const cases = [
+            ['25 красных роз', [['Роза красная', 25]]],
+            ['10 белых тюльпанов и 5 красных роз', [['Тюльпан белый', 10], ['Роза красная', 5]]],
+            ['розы красные 25', [['Роза красная', 25]]],
+            ['розы 25 красных', [['Роза красная', 25]]],
+            ['25 роз красных', [['Роза красная', 25]]],
+            ['букет из 25 красных роз', [['Роза красная', 25]]],
+            ['25 красных роз к 18:00', [['Роза красная', 25]]],
+            ['25 КРАСНЫХ РОЗ', [['Роза красная', 25]]],
+          ];
+          for (const [input, expected] of cases) {
+            const result = parseFlowerRequests(input);
+            assert.deepEqual(result.items.map(item => [item.productName, item.quantity]), expected, input);
+            assert.equal(result.needsReview, false, input);
+          }
+          console.log(`Passed ${cases.length} custom-order parser cases`);
+          NODE
       - name: Check storefront and admin scripts
         run: |
           node <<'NODE'
