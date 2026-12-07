@@ -39,7 +39,7 @@ class PublicOrderSecurityTests(unittest.TestCase):
             r"fetch\('/api/orders/'\+encodeURIComponent\(lastCreatedOrderId\)\+'/channel'",
         )
         self.assertIn(
-            r"url.pathname.match(/^\\/api\\/orders\\/(BK-[A-Z0-9]+)\\/channel$/)",
+            r"url.pathname.match(/^\/api\/orders\/(BK-[A-Z0-9]+)\/channel$/)",
             WORKER,
         )
 
