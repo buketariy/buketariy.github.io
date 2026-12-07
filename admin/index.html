@@ -57,6 +57,18 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(104,72,50,.22);bo
 .toolbar{grid-template-columns:minmax(0,1fr) 190px auto}
 .tablewrap{border:1px solid #e7d8ca;border-radius:4px;background:#fffaf5}
 table{min-width:760px}
+#cashflowPanel .tablewrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#cashflowPanel table{width:100%;min-width:1060px;table-layout:fixed}
+#cashflowPanel th,#cashflowPanel td{overflow-wrap:anywhere;word-break:normal}
+#cashflowPanel th:nth-child(1),#cashflowPanel td:nth-child(1){width:100px;white-space:nowrap}
+#cashflowPanel th:nth-child(2),#cashflowPanel td:nth-child(2){width:100px}
+#cashflowPanel th:nth-child(3),#cashflowPanel td:nth-child(3){width:135px}
+#cashflowPanel th:nth-child(4),#cashflowPanel td:nth-child(4){width:110px;white-space:nowrap}
+#cashflowPanel th:nth-child(5),#cashflowPanel td:nth-child(5){width:105px}
+#cashflowPanel th:nth-child(6),#cashflowPanel td:nth-child(6){width:135px}
+#cashflowPanel th:nth-child(7),#cashflowPanel td:nth-child(7){width:210px}
+#cashflowPanel th:nth-child(8),#cashflowPanel td:nth-child(8){width:135px}
+#cashflowPanel th:nth-child(9),#cashflowPanel td:nth-child(9){width:80px;white-space:nowrap}
 th{background:#f3e7dc;color:#765e4d;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
 td{font-size:13px;color:#463328}
 tr:hover td{background:#fbf3eb}
