@@ -217,7 +217,7 @@ async function adminRoute(request,env,url){
 
  if(url.pathname==="/api/admin/system-check"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Проверка запуска доступна только главному администратору"},403);
-  const requiredTables=["orders","order_items","order_events","employees","inventory_items","inventory_batches","inventory_movements","inventory_recipes","inventory_order_deductions","order_item_costs","order_direct_costs","cash_transactions"];
+  const requiredTables=["orders","order_items","order_events","employees","inventory_items","inventory_batches","inventory_movements","inventory_recipes","inventory_order_deductions","order_item_costs","order_direct_costs","cash_transactions","public_order_rate_limits"];
   const tableRows=await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all();
   const existing=new Map((tableRows.results||[]).map(row=>[row.name,String(row.sql||"").toLowerCase()]));
   const missingTables=requiredTables.filter(name=>!existing.has(name));
@@ -817,7 +817,7 @@ async function handleRequest(request, env) {
     for (const item of items) {
       const productName = text(item.productName, 200);
       const quantity = item.quantity;
-      const match = productName.match(/^(.*) \\((M|L|15 шт|25 шт)\\)$/);
+      const match = productName.match(/^(.*) \((M|L|15 шт|25 шт)\)$/);
       const unitPrice = match ? CATALOG_PRICES[match[1] + "|" + match[2]] : undefined;
       if (!productName || !validInteger(quantity, 1, 1000) || !validInteger(unitPrice, 1, 10000000)) {
         return json({ ok: false, error: "В корзине есть неизвестный товар или размер. Обновите страницу и соберите заказ заново." }, 400);
