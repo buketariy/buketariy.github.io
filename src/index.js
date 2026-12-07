@@ -159,10 +159,10 @@ async function adminRoute(request,env,url){
  const session=await validAdminSession(request,env);if(!session)return json({ok:false,error:"Требуется вход администратора"},401);
 
  const role=session.role,today=tomskDate();
+ const validCashDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T00:00:00Z"))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
  if(url.pathname==="/api/admin/cashflow"&&request.method==="GET"){
   if(role!=="owner")return json({ok:false,error:"Денежный поток доступен только главному администратору"},403);
   const from=text(url.searchParams.get("from"),10),to=text(url.searchParams.get("to"),10);
-  const validCashDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T00:00:00Z"))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
   if((from&&!validCashDate(from))||(to&&!validCashDate(to)))return json({ok:false,error:"Некорректный период"},400);
   if(from&&to&&from>to)return json({ok:false,error:"Начало периода не может быть позже его окончания"},400);
   const clauses=[],params=[];
