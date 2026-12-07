@@ -747,6 +747,14 @@ async function handleRequest(request, env) {
 
     if (body.website) return json({ ok: true, discarded: true }, 200);
 
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const ipDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const ipHash = Array.from(new Uint8Array(ipDigest), byte => byte.toString(16).padStart(2, "0")).join("");
+    const rateWindow = Math.floor(Date.now() / 60000);
+    const rateResult = await env.DB.prepare("INSERT INTO public_order_rate_limits(ip_hash,window_minute,request_count) VALUES(?,?,1) ON CONFLICT(ip_hash,window_minute) DO UPDATE SET request_count=request_count+1 WHERE request_count<5").bind(ipHash, rateWindow).run();
+    if (!rateResult.meta?.changes) return json({ ok: false, error: "Слишком много попыток. Подождите минуту и попробуйте снова." }, 429);
+    await env.DB.prepare("DELETE FROM public_order_rate_limits WHERE window_minute<?").bind(rateWindow - 2).run();
+
     if (!env.TURNSTILE_SECRET_KEY) return json({ ok: false, error: "Защита от автоматических заявок ещё не настроена" }, 503);
     const turnstileToken = text(body.turnstileToken, 2048);
     if (!turnstileToken) return json({ ok: false, error: "Подтвердите проверку безопасности" }, 403);
@@ -764,14 +772,6 @@ async function handleRequest(request, env) {
     if (!turnstileResult?.success || (turnstileResult.hostname && turnstileResult.hostname !== url.hostname)) {
       return json({ ok: false, error: "Проверка безопасности не пройдена. Обновите проверку и повторите." }, 403);
     }
-
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    const ipDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
-    const ipHash = Array.from(new Uint8Array(ipDigest), byte => byte.toString(16).padStart(2, "0")).join("");
-    const rateWindow = Math.floor(Date.now() / 60000);
-    const rateResult = await env.DB.prepare("INSERT INTO public_order_rate_limits(ip_hash,window_minute,request_count) VALUES(?,?,1) ON CONFLICT(ip_hash,window_minute) DO UPDATE SET request_count=request_count+1 WHERE request_count<5").bind(ipHash, rateWindow).run();
-    if (!rateResult.meta?.changes) return json({ ok: false, error: "Слишком много попыток. Подождите минуту и попробуйте снова." }, 429);
-    await env.DB.prepare("DELETE FROM public_order_rate_limits WHERE window_minute<?").bind(rateWindow - 2).run();
 
     if (typeof body.customerName !== "string" || body.customerName.trim().length > 60 ||
         typeof body.deliveryAddress !== "string" || body.deliveryAddress.trim().length > 200 ||
