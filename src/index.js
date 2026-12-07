@@ -770,6 +770,11 @@ async function handleRequest(request, env) {
     if (!rateResult.meta?.changes) return json({ ok: false, error: "Слишком много попыток. Подождите минуту и попробуйте снова." }, 429);
     await env.DB.prepare("DELETE FROM public_order_rate_limits WHERE window_minute<?").bind(rateWindow - 2).run();
 
+    if (typeof body.customerName !== "string" || body.customerName.trim().length > 60 ||
+        typeof body.deliveryAddress !== "string" || body.deliveryAddress.trim().length > 200 ||
+        (body.customerComment != null && (typeof body.customerComment !== "string" || body.customerComment.length > 500))) {
+      return json({ ok: false, error: "Имя, адрес или комментарий превышают допустимую длину" }, 400);
+    }
     const customerName = text(body.customerName, 60);
     const customerPhoneRaw = text(body.customerPhone, 40);
     const phoneDigits = customerPhoneRaw.replace(/\D/g, "");
