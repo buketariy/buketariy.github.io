@@ -515,7 +515,13 @@ const directCostsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)
   const order=await env.DB.prepare("SELECT id,assigned_employee_id FROM orders WHERE public_id=?").bind(directCostsMatch[1]).first();
   if(!order)return json({ok:false,error:"Заявка не найдена"},404);
   if(!(await canAccessOrder(env,session,order)))return json({ok:false,error:"Эта заявка вам не назначена"},403);
-  await env.DB.prepare("INSERT INTO order_direct_costs(order_id,packaging_cost,other_cost,note,updated_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(order_id) DO UPDATE SET packaging_cost=excluded.packaging_cost,other_cost=excluded.other_cost,note=excluded.note,updated_at=datetime('now')").bind(order.id,packagingCost,otherCost,note).run();
+  const previous=await env.DB.prepare("SELECT packaging_cost,other_cost FROM order_direct_costs WHERE order_id=?").bind(order.id).first();
+  const oldPackaging=Number(previous?.packaging_cost||0),oldOther=Number(previous?.other_cost||0);
+  const statements=[
+   env.DB.prepare("INSERT INTO order_direct_costs(order_id,packaging_cost,other_cost,note,updated_at) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(order_id) DO UPDATE SET packaging_cost=excluded.packaging_cost,other_cost=excluded.other_cost,note=excluded.note,updated_at=datetime('now')").bind(order.id,packagingCost,otherCost,note),
+   env.DB.prepare("INSERT INTO order_events(order_id,event_type,description,actor_role,actor_employee_id,actor_name) VALUES(?,'direct_costs_changed',?,?,?,?)").bind(order.id,"Прямые расходы: упаковка "+oldPackaging+" → "+packagingCost+" ₽; прочие "+oldOther+" → "+otherCost+" ₽",session.role,session.employeeId,session.name)
+  ];
+  await env.DB.batch(statements);
   return json({ok:true,saved:true});
  }
  const itemsMatch=url.pathname.match(/^\/api\/admin\/orders\/(BK-[A-Z0-9]+)\/items$/);
