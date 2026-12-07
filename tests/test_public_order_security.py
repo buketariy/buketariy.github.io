@@ -121,3 +121,25 @@ class PublicOrderSecurityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_system_check_requires_inventory_triggers_and_indexes(self):
+        system_check = WORKER[WORKER.index('if(url.pathname==="/api/admin/system-check"'):WORKER.index('if(url.pathname==="/api/admin/alerts"')]
+        for trigger in (
+            "trg_inventory_return_limit",
+            "trg_inventory_consume_guard",
+            "trg_inventory_consume_balance",
+            "trg_inventory_return_balance",
+            "trg_inventory_return_batch_guard",
+        ):
+            self.assertIn(trigger, system_check)
+        for index in (
+            "idx_inventory_batches_item_fifo",
+            "idx_inventory_movements_item_date",
+            "idx_inventory_movements_order",
+            "idx_inventory_recipes_product",
+            "idx_admin_login_rate_limits_window",
+        ):
+            self.assertIn(index, system_check)
+        self.assertIn("missingTriggers.length===0", system_check)
+        self.assertIn("missingIndexes.length===0", system_check)
