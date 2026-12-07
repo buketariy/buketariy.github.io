@@ -187,6 +187,9 @@ header{padding:8px 0 14px}
    <div class="detail"><b>Партии старше 30 дней</b><div id="inventoryStaleBatches" class="sub">Загрузка…</div></div>
    <div class="detail"><b>Самые дорогие остатки</b><div id="inventoryTopValue" class="sub">Загрузка…</div></div>
   </div>
+  <h3>Избыточные остатки и замороженные деньги</h3>
+  <p class="sub">Позиции с запасом более чем на 45 дней при текущем темпе списаний за последние 30 дней. Избыточное количество рассчитано сверх условного месячного потребления; стоимость оценена по средней стоимости оставшихся партий. Это сигнал для проверки закупок, а не автоматическое предложение списать или уценить товар. Материалы без списаний за последние 30 дней не оцениваются.</p>
+  <div class="tablewrap"><table><thead><tr><th>Материал</th><th>Остаток</th><th>Списано за 30 дней</th><th>Запас в днях</th><th>Избыток сверх 30 дней</th><th>Оценка избытка</th></tr></thead><tbody id="inventoryOverstock"></tbody></table></div>
   <h3>Сигналы о подорожании</h3><p class="sub">Показываются материалы, у которых последняя закупочная цена выше предыдущей более чем на 10%. Это повод проверить поставщика и пересчитать экономику букетов.</p><div id="inventoryPriceAlerts" class="detail">Проверяем закупочные цены…</div>
   <h3>Динамика закупочных цен</h3>
   <p class="sub">Сравнение последней закупочной цены с предыдущей по каждому материалу. История строится по фактическим поступлениям.</p>
@@ -265,6 +268,7 @@ async function loadInventory(){
  try{
   const d=await api('/api/admin/inventory');const items=d.items||[];
   $('inventoryRows').innerHTML=items.map(i=>'<tr><td>'+esc(i.name)+(Number(i.is_active)!==1?' <small style="color:var(--muted)">· В архиве</small>':'')+'</td><td>'+esc(i.category)+'</td><td>'+Number(i.stock_qty||0)+' '+esc(i.unit)+(Number(i.min_stock||0)>0&&Number(i.stock_qty||0)<=Number(i.min_stock||0)&&Number(i.is_active)===1?' <b style="color:var(--danger)">· Мало</b>':'')+'</td><td>'+rub(i.stock_value)+'</td><td>'+Number(i.min_stock||0)+' '+esc(i.unit)+'</td><td><button class="link" data-min="'+Number(i.id)+'" data-value="'+Number(i.min_stock||0)+'">Изменить минимум</button><br><button class="link" data-active="'+Number(i.id)+'" data-enabled="'+Number(i.is_active||0)+'">'+(Number(i.is_active)===1?'В архив':'Восстановить')+'</button></td></tr>').join('')||'<tr><td colspan="6">Склад пока пуст</td></tr>';
+  $('inventoryOverstock').innerHTML=(d.overstock||[]).map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+Number(i.stock_qty)+' '+esc(i.unit)+'</td><td>'+Number(i.used_30d)+' '+esc(i.unit)+'</td><td><b>'+Number(i.stock_cover_days)+' дн.</b></td><td>'+Number(i.excess_qty)+' '+esc(i.unit)+'</td><td><b>'+rub(i.excess_value)+'</b></td></tr>').join('')||'<tr><td colspan="6">Нет материалов с избыточным запасом при текущем темпе списаний</td></tr>';
   $('inventoryLowStock').innerHTML=(d.lowStock||[]).map(i=>'<div>'+esc(i.name)+': <b>'+Number(i.stock_qty)+' / '+Number(i.min_stock)+' '+esc(i.unit)+'</b></div>').join('')||'Критичных остатков нет';
   $('inventoryStaleBatches').innerHTML=(d.staleBatches||[]).map(b=>'<div>'+esc(b.item_name)+' · партия №'+Number(b.batch_id)+': '+Number(b.qty_remaining)+' '+esc(b.unit)+', '+Number(b.age_days)+' дн.</div>').join('')||'Старых партий нет';
   $('inventoryTopValue').innerHTML=(d.topValue||[]).map(i=>'<div>'+esc(i.name)+': <b>'+rub(i.stock_value)+'</b></div>').join('')||'Остатков пока нет';
