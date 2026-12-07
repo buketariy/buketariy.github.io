@@ -361,7 +361,7 @@ function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
 if(!LEGAL_READY){$('legalGate').hidden=false;F.querySelector('button[type="submit"]').disabled=true;}
 $('doneClose').addEventListener('click',function(){$('done').hidden=true;});
-function recordChannelChoice(channel){if(!lastCreatedOrderId)return;fetch('/api/orders/'+encodeURIComponent(lastCreatedOrderId)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:channel})}).catch(function(err){console.warn('Не удалось сохранить выбранный канал связи:',err);});}
+function recordChannelChoice(channel){if(!lastCreatedOrderId)return;fetch('/api/orders/'+encodeURIComponent(lastCreatedOrderId)+'/channel',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:channel}),keepalive:true}).catch(function(err){console.warn('Не удалось сохранить выбранный канал связи:',err);});}
 $('doneTelegram').addEventListener('click',function(){recordChannelChoice('telegram');});
 $('doneMax').addEventListener('click',function(){if(MAXLINK&&/^https:\/\//.test(MAXLINK)){recordChannelChoice('max');window.open(MAXLINK,'_blank','noopener');}});
 $('doneOk').addEventListener('click',function(){$('done').hidden=true;});
