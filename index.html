@@ -364,7 +364,7 @@ function ymd(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()
 function ru(v){var p=String(v).split('-');return p.length==3?p[2]+'.'+p[1]+'.'+p[0]:v}
 var dt=$('dt'),F=$('f');dt.min=ymd(0);
 function updateOrderGate(){
- var button=F.querySelector('button[type="submit]')||F.querySelector('button[type="submit"]');
+ var button=F.querySelector('button[type="submit"]');
  var reasons=[];
  if(!LEGAL_READY)reasons.push('не заполнены и не проверены юридические сведения');
  if(!TURNSTILE_SITE_KEY)reasons.push('не настроена проверка Cloudflare Turnstile');
@@ -500,6 +500,8 @@ if(!response.ok||!result.ok)throw new Error(result.error||'Не удалось �
 clearOrderIdempotencyKey();
 var id=result.publicId;
 lastCreatedOrderId=id;
+turnstileToken='';
+if(window.turnstile&&turnstileWidgetId!==null)window.turnstile.reset(turnstileWidgetId);
 // Сначала показываем подтверждение: локальная история не должна мешать приёму заказа.
 $('doneTelegram').href='https://t.me/'+TG;$('doneMax').disabled=!(MAXLINK&&/^https:\/\//.test(MAXLINK));$('doneMax').textContent=$('doneMax').disabled?'MAX — ссылка скоро появится':'Продолжить в MAX';
 $('dtt').textContent='Заказ принят!';
