@@ -284,7 +284,7 @@ footer{border-top-color:rgba(143,105,78,.13)}
 <label class="ck"><input type="checkbox" id="cs" required><span>Я даю согласие на обработку моих персональных данных на условиях <button type="button" class="legal-trigger" data-lg="consent">согласия</button>. Подробнее в <button type="button" class="legal-trigger" data-lg="privacy">политике конфиденциальности</button>.</span></label>
 
 <button class="btn" type="submit">Отправить заявку</button>
-<p id="legalGate" class="note" style="color:var(--danger);margin:10px 0" hidden></p><p id="orderError" class="note" role="alert" style="color:var(--danger);margin:0" aria-live="polite"></p><small class="note">После отправки заявка сохраняется в нашей системе. Мы свяжемся с вами для подтверждения заказа.</small>
+<p id="legalGate" class="note" style="color:var(--danger);margin:10px 0" hidden></p><p id="orderError" class="note" role="alert" style="color:var(--danger);margin:0" aria-live="polite"></p><small class="note" id="orderInfo">После отправки заявка сохраняется в нашей системе. Мы свяжемся с вами для подтверждения заказа.</small>
 </form>
 <div class="ov c" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtt"><div class="pn done-modal"><div class="dh"><b id="dtt">Заказ принят!</b><button class="x" id="doneClose" type="button" aria-label="Закрыть">✕</button></div><div style="text-align:center;padding:18px 4px 8px"><div style="font-size:42px;line-height:1.2;margin-bottom:12px" aria-hidden="true">🌷</div><p class="note" id="dn" style="margin:0 0 20px">Заявка сохранена. Выберите удобный мессенджер, чтобы связаться с нами по заказу.</p><div class="channel-actions"><a class="btn full" id="doneTelegram" href="https://t.me/buketarii_tomsk" target="_blank" rel="noopener">Продолжить в Telegram</a><button class="btn o full" id="doneMax" type="button" disabled>MAX — ссылка скоро появится</button></div><p class="channel-hint" id="doneChannelHint">Заказ уже сохранён в системе. Выбор мессенджера не влияет на его приём.</p><button class="btn o full" id="doneOk" type="button" style="margin-top:14px">Готово</button></div></div></div>
 <h2 id="contacts">Контакты</h2>
@@ -372,7 +372,7 @@ function updateOrderGate(){
  if(!TURNSTILE_SITE_KEY)reasons.push('не настроена проверка Cloudflare Turnstile');
  if(!turnstileToken)reasons.push('пройдите проверку безопасности');
  $('legalGate').textContent=reasons.length?'Отправка заявок отключена: '+reasons.join('; ')+'.':'';
- $('legalGate').hidden=!reasons.length;button.disabled=reasons.length>0;
+ $('legalGate').hidden=!reasons.length;button.disabled=reasons.length>0;var orderInfo=$('orderInfo');if(orderInfo)orderInfo.hidden=reasons.length>0;
 }
 updateOrderGate();
 window.onTurnstileLoad=function(){
