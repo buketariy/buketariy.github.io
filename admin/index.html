@@ -106,19 +106,29 @@ header{padding:8px 0 14px}
 }
 
 /* Match operation-date control width to the amount control */
+#cashflowForm{
+  width:100%;
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
+}
+#cashflowForm .field:has(#cashDate){
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+}
 #cashflowForm #cashDate,
 #cashflowForm #cashType{
   display:block;
+  width:100%;
   min-width:0;
   max-width:100%;
   height:46px;
   box-sizing:border-box;
 }
 #cashflowForm #cashDate{
-  width:calc(100% - 28px);
-}
-#cashflowForm #cashType{
-  width:100%;
+  -webkit-appearance:none;
+  appearance:none;
 }
 #cashflowForm .field:has(#cashDate){
   min-width:0;
