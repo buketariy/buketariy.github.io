@@ -6,3 +6,7 @@ README.md
 docs/
 tests/
 _config.yml
+SECURITY-DEPLOYMENT.md
+.github/
+.gitignore
+*.md
